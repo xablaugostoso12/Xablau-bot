@@ -67,12 +67,13 @@
   .title-wrap h1{
     margin:0;font-size:17px;font-weight:700;letter-spacing:.3px;
     font-family:"Space Grotesk",-apple-system,sans-serif;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .status{font-size:12px;color:var(--fg-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .icon-btn{
     background:transparent;border:1px solid var(--line);color:var(--fg-dim);
     width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
-    flex:0 0 auto;font-size:15px;
+    flex:0 0 auto;font-size:15px;cursor:pointer;
   }
   .icon-btn:active{background:var(--panel);}
 
@@ -85,24 +86,30 @@
     flex-direction:column;
     gap:10px;
   }
-  .msg{
+  .msg-wrap{
+    display:flex;
+    flex-direction:column;
     max-width:84%;
+    animation:rise .18s ease;
+  }
+  .msg-wrap.user{align-self:flex-end;align-items:flex-end;}
+  .msg-wrap.bot{align-self:flex-start;align-items:flex-start;}
+
+  .msg{
+    max-width:100%;
     padding:10px 13px;
     border-radius:var(--radius);
     line-height:1.4;
     font-size:15px;
     white-space:pre-wrap;
     word-wrap:break-word;
-    animation:rise .18s ease;
   }
   @keyframes rise{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
   .msg.user{
-    align-self:flex-end;
     background:var(--user-bubble);
     border-bottom-right-radius:4px;
   }
   .msg.bot{
-    align-self:flex-start;
     background:var(--bot-bubble);
     border:1px solid var(--line);
     border-bottom-left-radius:4px;
@@ -112,6 +119,27 @@
   .msg.media img, .msg.media video{max-width:100%;border-radius:12px;display:block;}
   .msg.media audio{width:220px;display:block;}
   .msg.media .cap{padding:6px 6px 2px;}
+
+  .msg-actions{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    margin-top:4px;
+    padding-left:2px;
+  }
+  .action-btn{
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--fg-dim);
+    border-radius:8px;
+    padding:3px 8px;
+    font-size:11.5px;
+    cursor:pointer;
+    transition:background .15s, color .15s, border-color .15s;
+  }
+  .action-btn:active{background:var(--panel);color:var(--fg);}
+  .action-btn.done{border-color:var(--accent);color:var(--accent);}
+
   .meta-row{
     align-self:flex-start;
     display:flex;align-items:center;gap:6px;
@@ -176,12 +204,104 @@
     color:var(--fg-dim);
     font-size:16px;
     transition:background .15s, color .15s, transform .1s;
+    cursor:pointer;
   }
   .round-btn:active{transform:scale(.92);}
   .round-btn.send{background:var(--accent);color:#04161b;}
   .round-btn.send:disabled{background:var(--bg-soft);color:var(--fg-dim);opacity:.5;}
   .round-btn.mic.listening{background:var(--danger);color:#2a0606;animation:pulse 1s infinite;}
   .round-btn.mic.unsupported{opacity:.3;}
+
+  /* ---------- Drawer (Conversations) ---------- */
+  #drawerOverlay{
+    position:fixed;inset:0;
+    background:rgba(0,0,0,.55);
+    display:none;
+    z-index:25;
+  }
+  #drawerOverlay.open{display:block;}
+  #drawer{
+    position:fixed;
+    top:0;left:0;bottom:0;
+    width:min(82vw, 310px);
+    background:var(--bg-soft);
+    border-right:1px solid var(--line);
+    padding:calc(16px + env(safe-area-inset-top,0px)) 14px calc(16px + env(safe-area-inset-bottom,0px));
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    transform:translateX(-100%);
+    transition:transform .22s ease;
+    z-index:26;
+  }
+  #drawer.open{transform:translateX(0);}
+  .drawer-head{
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .drawer-head h2{
+    margin:0;font-size:16px;font-family:"Space Grotesk",sans-serif;
+  }
+  .new-chat-btn{
+    width:100%;
+    padding:11px 12px;
+    border:none;
+    border-radius:12px;
+    background:var(--accent);
+    color:#04161b;
+    font-weight:700;
+    font-size:14px;
+    cursor:pointer;
+  }
+  #chatList{
+    flex:1 1 auto;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .chat-item{
+    padding:11px 12px;
+    border-radius:12px;
+    background:var(--panel);
+    border:1px solid transparent;
+    color:var(--fg);
+    font-size:14px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    user-select:none;
+    -webkit-user-select:none;
+    cursor:pointer;
+  }
+  .chat-item.active{
+    border-color:var(--accent);
+    background:rgba(53,224,255,.08);
+  }
+  .drawer-hint{
+    font-size:11.5px;
+    color:var(--fg-dim);
+    text-align:center;
+  }
+
+  /* ---------- Context Sheet (Rename / Delete) ---------- */
+  #chatMenuOverlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.6);
+    display:none;align-items:flex-end;justify-content:center;z-index:30;
+  }
+  #chatMenuOverlay.open{display:flex;}
+  #chatMenuSheet{
+    width:100%;max-width:480px;
+    background:var(--bg-soft);
+    border:1px solid var(--line);
+    border-bottom:none;
+    border-radius:20px 20px 0 0;
+    padding:18px max(18px, env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px));
+  }
+  #chatMenuTitle{
+    margin:0 0 12px;font-size:15px;color:var(--fg-dim);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .sheet-btn.danger{background:rgba(255,92,92,.14);border:1px solid rgba(255,92,92,.45);color:#ff9b9b;}
 
   /* ---------- Settings sheet ---------- */
   #settingsOverlay{
@@ -216,7 +336,7 @@
   .switch input:checked + .slider:before{transform:translateX(18px);}
   .sheet-btn{
     width:100%;margin-top:10px;padding:12px;border:none;border-radius:12px;
-    background:var(--accent);color:#04161b;font-weight:700;font-size:14px;
+    background:var(--accent);color:#04161b;font-weight:700;font-size:14px;cursor:pointer;
   }
   .sheet-btn.ghost{background:transparent;border:1px solid var(--line);color:var(--fg-dim);font-weight:500;}
   .hint{font-size:11.5px;color:var(--fg-dim);line-height:1.5;margin-top:4px;}
@@ -226,9 +346,10 @@
 <body>
 
 <header>
+  <button class="icon-btn" id="drawerBtn" aria-label="Conversas">☰</button>
   <div class="orb" id="orb"></div>
   <div class="title-wrap">
-    <h1>xablau bot</h1>
+    <h1 id="headerTitle">xablau bot</h1>
     <div class="status" id="statusLine">pronto</div>
   </div>
   <button class="icon-btn" id="voiceBtn" aria-label="Mutar voz">🔊</button>
@@ -239,7 +360,7 @@
   <div class="empty-state" id="emptyState">
     <b>xablau bot</b><br>
     Pergunte qualquer coisa, peça ajuda com código, Roblox, Discord bot, o que for.<br><br>
-    🎤 grava e manda áudio · 📷 manda foto/vídeo · 🎨 gera imagem · 🔊 muta a voz dele.
+    Arraste da borda esquerda para abrir conversas · 🎤 áudio · 📷 foto/vídeo · 🎨 imagem · 🔊 voz.
   </div>
 </main>
 
@@ -254,6 +375,29 @@
   <input type="file" id="photoInput" accept="image/*,video/*" hidden>
 </footer>
 
+<!-- Drawer de conversas -->
+<div id="drawerOverlay"></div>
+<aside id="drawer" aria-label="Lista de conversas">
+  <div class="drawer-head">
+    <h2>Conversas</h2>
+    <button class="icon-btn" id="closeDrawerBtn" aria-label="Fechar">✕</button>
+  </div>
+  <button class="new-chat-btn" id="newChatBtn">+ Nova conversa</button>
+  <div id="chatList"></div>
+  <div class="drawer-hint">Toque para abrir · Segure para renomear ou excluir</div>
+</aside>
+
+<!-- Menu de segurar (renomear / excluir) -->
+<div id="chatMenuOverlay">
+  <div id="chatMenuSheet">
+    <p id="chatMenuTitle"></p>
+    <button class="sheet-btn" id="renameChatBtn">Renomear conversa</button>
+    <button class="sheet-btn danger" id="deleteChatBtn">Excluir conversa</button>
+    <button class="sheet-btn ghost" id="cancelChatMenuBtn">Cancelar</button>
+  </div>
+</div>
+
+<!-- Configurações -->
 <div id="settingsOverlay">
   <div id="settingsSheet">
     <h2>Configurações</h2>
@@ -291,7 +435,7 @@
     </div>
 
     <button class="sheet-btn" id="saveSettingsBtn">Salvar</button>
-    <button class="sheet-btn ghost" id="clearChatBtn">Limpar conversa</button>
+    <button class="sheet-btn ghost" id="clearChatBtn">Limpar conversa atual</button>
   </div>
 </div>
 
@@ -310,18 +454,32 @@
     "Responda sempre em português do Brasil, em tom natural de conversa falada, já que a resposta pode ser " +
     "lida em voz alta. Seja relativamente conciso, sem enrolar, a menos que o pedido exija detalhe.";
 
-  const chatArea   = document.getElementById("chatArea");
-  const emptyState = document.getElementById("emptyState");
-  const inputBox   = document.getElementById("inputBox");
-  const sendBtn    = document.getElementById("sendBtn");
-  const micBtn     = document.getElementById("micBtn");
-  const orb        = document.getElementById("orb");
-  const statusLine = document.getElementById("statusLine");
+  const chatArea    = document.getElementById("chatArea");
+  const emptyState  = document.getElementById("emptyState");
+  const inputBox    = document.getElementById("inputBox");
+  const sendBtn     = document.getElementById("sendBtn");
+  const micBtn      = document.getElementById("micBtn");
+  const orb         = document.getElementById("orb");
+  const statusLine  = document.getElementById("statusLine");
+  const headerTitle = document.getElementById("headerTitle");
 
   const photoBtn    = document.getElementById("photoBtn");
   const photoInput  = document.getElementById("photoInput");
   const imageGenBtn = document.getElementById("imageGenBtn");
   const voiceBtn    = document.getElementById("voiceBtn");
+
+  const drawerBtn      = document.getElementById("drawerBtn");
+  const drawerOverlay  = document.getElementById("drawerOverlay");
+  const drawer         = document.getElementById("drawer");
+  const closeDrawerBtn = document.getElementById("closeDrawerBtn");
+  const newChatBtn     = document.getElementById("newChatBtn");
+  const chatListEl     = document.getElementById("chatList");
+
+  const chatMenuOverlay   = document.getElementById("chatMenuOverlay");
+  const chatMenuTitle     = document.getElementById("chatMenuTitle");
+  const renameChatBtn     = document.getElementById("renameChatBtn");
+  const deleteChatBtn     = document.getElementById("deleteChatBtn");
+  const cancelChatMenuBtn = document.getElementById("cancelChatMenuBtn");
 
   const settingsBtn      = document.getElementById("settingsBtn");
   const settingsOverlay  = document.getElementById("settingsOverlay");
@@ -336,7 +494,253 @@
   let voice      = localStorage.getItem("xablau_voice") || "Puck";
   let ttsOn      = localStorage.getItem("xablau_tts") !== "0";
   let micEnabled = localStorage.getItem("xablau_mic_enabled") !== "0";
-  let history    = JSON.parse(localStorage.getItem("xablau_history") || "[]");
+
+  // ---------- Multi-conversation storage ----------
+  let conversations = [];
+  let activeChatId  = localStorage.getItem("xablau_active_chat") || "";
+  let history       = [];
+  let menuTargetId  = null;
+
+  function makeId(){
+    return "c_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+  }
+
+  function loadConversations(){
+    try{
+      conversations = JSON.parse(localStorage.getItem("xablau_conversations") || "[]");
+    } catch(e){
+      conversations = [];
+    }
+    // migração automática do histórico antigo único
+    if (!conversations.length){
+      let legacy = [];
+      try{ legacy = JSON.parse(localStorage.getItem("xablau_history") || "[]"); } catch(e){}
+      const id = makeId();
+      conversations = [{
+        id,
+        title: legacy.length ? titleFromText(legacy[0]?.parts?.[0]?.text || "Conversa 1") : "Nova conversa",
+        history: Array.isArray(legacy) ? legacy : [],
+        updatedAt: Date.now()
+      }];
+      activeChatId = id;
+      saveConversations();
+    }
+    if (!conversations.some(c => c.id === activeChatId)){
+      activeChatId = conversations[0].id;
+    }
+    syncActiveHistory();
+  }
+
+  function titleFromText(text){
+    const clean = (text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return "Nova conversa";
+    return clean.length > 28 ? clean.slice(0, 28) + "…" : clean;
+  }
+
+  function getActiveChat(){
+    return conversations.find(c => c.id === activeChatId);
+  }
+
+  function syncActiveHistory(){
+    const chat = getActiveChat();
+    history = chat ? chat.history : [];
+    headerTitle.textContent = (chat && chat.title !== "Nova conversa") ? chat.title : "xablau bot";
+  }
+
+  function saveConversations(){
+    const trimmed = conversations.map(c => ({
+      id: c.id,
+      title: c.title,
+      updatedAt: c.updatedAt || Date.now(),
+      history: (c.history || []).slice(-40).map(turn => {
+        const textPart = (turn.parts || []).find(p => p.text);
+        const hadMedia = (turn.parts || []).some(p => p.inlineData);
+        const text = (textPart && textPart.text) || (hadMedia ? "[mídia enviada]" : "");
+        return { role: turn.role, parts: [{ text: text }] };
+      }).filter(t => t.parts[0].text)
+    }));
+    try{
+      localStorage.setItem("xablau_conversations", JSON.stringify(trimmed));
+      localStorage.setItem("xablau_active_chat", activeChatId);
+    } catch(e){}
+  }
+
+  function saveHistory(){
+    const chat = getActiveChat();
+    if (chat){
+      chat.history = history;
+      chat.updatedAt = Date.now();
+      if (chat.title === "Nova conversa"){
+        const firstUser = history.find(t => t.role === "user" && t.parts?.[0]?.text);
+        if (firstUser) chat.title = titleFromText(firstUser.parts[0].text);
+      }
+      headerTitle.textContent = chat.title !== "Nova conversa" ? chat.title : "xablau bot";
+    }
+    saveConversations();
+    renderChatList();
+  }
+
+  function renderChatList(){
+    chatListEl.innerHTML = "";
+    const sorted = [...conversations].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    sorted.forEach(chat => {
+      const item = document.createElement("div");
+      item.className = "chat-item" + (chat.id === activeChatId ? " active" : "");
+      item.textContent = chat.title || "Nova conversa";
+
+      let pressTimer = null;
+      let longPressed = false;
+
+      const startPress = () => {
+        longPressed = false;
+        pressTimer = setTimeout(() => {
+          longPressed = true;
+          openChatMenu(chat.id);
+        }, 520);
+      };
+      const cancelPress = () => {
+        if (pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
+      };
+
+      item.addEventListener("pointerdown", startPress);
+      item.addEventListener("pointerup", cancelPress);
+      item.addEventListener("pointerleave", cancelPress);
+      item.addEventListener("pointercancel", cancelPress);
+      item.addEventListener("click", () => {
+        if (longPressed) return;
+        switchChat(chat.id);
+        closeDrawer();
+      });
+      item.addEventListener("contextmenu", e => {
+        e.preventDefault();
+        openChatMenu(chat.id);
+      });
+
+      chatListEl.appendChild(item);
+    });
+  }
+
+  function renderActiveMessages(){
+    chatArea.innerHTML = "";
+    chatArea.appendChild(emptyState);
+    if (!history.length){
+      emptyState.style.display = "block";
+      return;
+    }
+    emptyState.style.display = "none";
+    history.forEach(turn => {
+      const text = (turn.parts && turn.parts[0] && turn.parts[0].text) || "";
+      if (text) addBubble(turn.role === "user" ? "user" : "bot", text);
+    });
+  }
+
+  function createNewChat(){
+    const id = makeId();
+    conversations.unshift({
+      id,
+      title: "Nova conversa",
+      history: [],
+      updatedAt: Date.now()
+    });
+    activeChatId = id;
+    syncActiveHistory();
+    saveConversations();
+    renderChatList();
+    renderActiveMessages();
+    closeDrawer();
+  }
+
+  function switchChat(id){
+    if (id === activeChatId) return;
+    activeChatId = id;
+    localStorage.setItem("xablau_active_chat", activeChatId);
+    syncActiveHistory();
+    renderChatList();
+    renderActiveMessages();
+  }
+
+  function openDrawer(){
+    renderChatList();
+    drawerOverlay.classList.add("open");
+    drawer.classList.add("open");
+  }
+  function closeDrawer(){
+    drawerOverlay.classList.remove("open");
+    drawer.classList.remove("open");
+  }
+
+  function openChatMenu(id){
+    const chat = conversations.find(c => c.id === id);
+    if (!chat) return;
+    menuTargetId = id;
+    chatMenuTitle.textContent = chat.title || "Nova conversa";
+    chatMenuOverlay.classList.add("open");
+  }
+  function closeChatMenu(){
+    menuTargetId = null;
+    chatMenuOverlay.classList.remove("open");
+  }
+
+  drawerBtn.addEventListener("click", openDrawer);
+  closeDrawerBtn.addEventListener("click", closeDrawer);
+  drawerOverlay.addEventListener("click", closeDrawer);
+  newChatBtn.addEventListener("click", createNewChat);
+
+  cancelChatMenuBtn.addEventListener("click", closeChatMenu);
+  chatMenuOverlay.addEventListener("click", e => { if (e.target === chatMenuOverlay) closeChatMenu(); });
+
+  renameChatBtn.addEventListener("click", () => {
+    const chat = conversations.find(c => c.id === menuTargetId);
+    closeChatMenu();
+    if (!chat) return;
+    const novo = prompt("Novo nome da conversa:", chat.title || "");
+    if (novo && novo.trim()){
+      chat.title = novo.trim().slice(0, 40);
+      saveConversations();
+      syncActiveHistory();
+      renderChatList();
+    }
+  });
+
+  deleteChatBtn.addEventListener("click", () => {
+    const target = menuTargetId;
+    closeChatMenu();
+    if (!target) return;
+    conversations = conversations.filter(c => c.id !== target);
+    if (!conversations.length){
+      createNewChat();
+      return;
+    }
+    if (activeChatId === target){
+      activeChatId = conversations[0].id;
+      syncActiveHistory();
+      renderActiveMessages();
+    }
+    saveConversations();
+    renderChatList();
+  });
+
+  // Gesto: arrastar do canto esquerdo para a direita abre o menu de conversas
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let edgeSwipeActive = false;
+
+  document.addEventListener("touchstart", e => {
+    if (settingsOverlay.classList.contains("open") || chatMenuOverlay.classList.contains("open")) return;
+    const t = e.touches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    edgeSwipeActive = !drawer.classList.contains("open") && t.clientX <= 36;
+  }, { passive: true });
+
+  document.addEventListener("touchend", e => {
+    if (!edgeSwipeActive) return;
+    edgeSwipeActive = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = Math.abs(t.clientY - touchStartY);
+    if (dx > 60 && dy < 70) openDrawer();
+  }, { passive: true });
 
   apiKeyInput.value = apiKey;
   voiceSelect.value = voice;
@@ -350,30 +754,76 @@
   updateVoiceBtn();
   updateMicUI();
 
-  function saveHistory(){
-    // don't persist image/audio/video bytes to localStorage (quota + privacy) - keep only text turns
-    const trimmed = history.slice(-40).map(turn => {
-      const textPart = (turn.parts || []).find(p => p.text);
-      const hadMedia = (turn.parts || []).some(p => p.inlineData);
-      const text = (textPart && textPart.text) || (hadMedia ? "[mídia enviada]" : "");
-      return { role: turn.role, parts: [{ text: text }] };
-    }).filter(t => t.parts[0].text);
-    try{ localStorage.setItem("xablau_history", JSON.stringify(trimmed)); }
-    catch(e){ /* storage full - ignore, chat still works this session */ }
+  // ---------- Clipboard helper ----------
+  async function copyText(text, btn){
+    let ok = false;
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      try{ await navigator.clipboard.writeText(text); ok = true; } catch(e){}
+    }
+    if (!ok){
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try{ ok = document.execCommand("copy"); } catch(e){}
+      ta.remove();
+    }
+    if (btn){
+      const old = btn.textContent;
+      btn.textContent = ok ? "✓ copiado" : "erro";
+      btn.classList.toggle("done", ok);
+      setTimeout(() => {
+        btn.textContent = old;
+        btn.classList.remove("done");
+      }, 1500);
+    }
   }
 
   function addBubble(role, text, isError){
     emptyState.style.display = "none";
+    const wrap = document.createElement("div");
+    wrap.className = "msg-wrap " + (role === "user" ? "user" : "bot");
+
     const div = document.createElement("div");
     div.className = "msg " + (role === "user" ? "user" : "bot") + (isError ? " error" : "");
     div.textContent = text;
-    chatArea.appendChild(div);
+    wrap.appendChild(div);
+
+    // Botão de copiar (e ouvir) SOMENTE nas mensagens da IA
+    if (role !== "user" && !isError){
+      const actions = document.createElement("div");
+      actions.className = "msg-actions";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.className = "action-btn";
+      copyBtn.type = "button";
+      copyBtn.textContent = "📋 copiar";
+      copyBtn.addEventListener("click", () => copyText(text, copyBtn));
+      actions.appendChild(copyBtn);
+
+      const playBtn = document.createElement("button");
+      playBtn.className = "action-btn";
+      playBtn.type = "button";
+      playBtn.textContent = "🔊 ouvir";
+      playBtn.addEventListener("click", () => speak(text, true));
+      actions.appendChild(playBtn);
+
+      wrap.appendChild(actions);
+    }
+
+    chatArea.appendChild(wrap);
     chatArea.scrollTop = chatArea.scrollHeight;
-    return div;
+    return wrap;
   }
 
   function addMediaBubble(role, kind, dataUrl, caption){
     emptyState.style.display = "none";
+    const wrap = document.createElement("div");
+    wrap.className = "msg-wrap " + (role === "user" ? "user" : "bot");
+
     const div = document.createElement("div");
     div.className = "msg media " + (role === "user" ? "user" : "bot");
     let el;
@@ -397,9 +847,10 @@
       cap.textContent = caption;
       div.appendChild(cap);
     }
-    chatArea.appendChild(div);
+    wrap.appendChild(div);
+    chatArea.appendChild(wrap);
     chatArea.scrollTop = chatArea.scrollHeight;
-    return div;
+    return wrap;
   }
 
   function addThinkingBubble(label){
@@ -412,11 +863,9 @@
     return row;
   }
 
-  // restore previous conversation
-  history.forEach(turn => {
-    const text = (turn.parts && turn.parts[0] && turn.parts[0].text) || "";
-    if (text) addBubble(turn.role === "user" ? "user" : "bot", text);
-  });
+  loadConversations();
+  renderChatList();
+  renderActiveMessages();
 
   function autoGrow(){
     inputBox.style.height = "auto";
@@ -524,7 +973,43 @@
     return { mimeType: part.inlineData.mimeType || "image/png", data: part.inlineData.data };
   }
 
-  // ---------- TTS ----------
+  // ---------- TTS corrigido (player único + fallback SpeechSynthesis) ----------
+  let currentAudio = null;
+  let currentAudioUrl = null;
+
+  function stopSpeaking(){
+    if (currentAudio){
+      try{ currentAudio.pause(); } catch(e){}
+      currentAudio = null;
+    }
+    if (currentAudioUrl){
+      try{ URL.revokeObjectURL(currentAudioUrl); } catch(e){}
+      currentAudioUrl = null;
+    }
+    if ("speechSynthesis" in window){
+      try{ window.speechSynthesis.cancel(); } catch(e){}
+    }
+  }
+
+  function speakFallbackBrowser(text){
+    if (!("speechSynthesis" in window)){ setStatus("pronto"); return; }
+    try{
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "pt-BR";
+      utter.rate = 1.02;
+      const voices = window.speechSynthesis.getVoices();
+      const pt = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt"));
+      if (pt) utter.voice = pt;
+      utter.onstart = () => setStatus("falando...");
+      utter.onend = () => setStatus("pronto");
+      utter.onerror = () => setStatus("pronto");
+      window.speechSynthesis.speak(utter);
+    } catch(e){
+      setStatus("pronto");
+    }
+  }
+
   function pcmToWavBlob(base64Pcm, sampleRate){
     const binary = atob(base64Pcm);
     const len = binary.length;
@@ -557,8 +1042,15 @@
     return new Blob([buffer], { type: "audio/wav" });
   }
 
-  async function speak(text){
-    if (!ttsOn || !apiKey) return;
+  async function speak(text, force){
+    if ((!ttsOn && !force) || !text) return;
+    stopSpeaking();
+
+    if (!apiKey){
+      speakFallbackBrowser(text);
+      return;
+    }
+
     try{
       setStatus("gerando voz...");
       const body = {
@@ -584,13 +1076,23 @@
 
       const blob = pcmToWavBlob(audioB64, rate);
       const url = URL.createObjectURL(blob);
+      currentAudioUrl = url;
       const audio = new Audio(url);
+      currentAudio = audio;
+
       setStatus("falando...");
-      audio.onended = () => { setStatus("pronto"); URL.revokeObjectURL(url); };
-      await audio.play().catch(()=>{ setStatus("pronto"); });
+      audio.onended = () => {
+        setStatus("pronto");
+        if (currentAudioUrl === url){ URL.revokeObjectURL(url); currentAudioUrl = null; }
+        if (currentAudio === audio) currentAudio = null;
+      };
+      audio.onerror = () => {
+        speakFallbackBrowser(text);
+      };
+      await audio.play();
     } catch(e){
-      setStatus("pronto");
-      console.warn("TTS error:", e.message);
+      console.warn("TTS Gemini falhou, usando fallback do navegador:", e.message);
+      speakFallbackBrowser(text);
     }
   }
 
@@ -803,6 +1305,7 @@
   // ---------- Quick voice mute ----------
   voiceBtn.addEventListener("click", () => {
     ttsOn = !ttsOn;
+    if (!ttsOn) stopSpeaking();
     ttsToggle.checked = ttsOn;
     localStorage.setItem("xablau_tts", ttsOn ? "1" : "0");
     updateVoiceBtn();
@@ -823,6 +1326,7 @@
     localStorage.setItem("xablau_voice", voice);
     localStorage.setItem("xablau_tts", ttsOn ? "1" : "0");
     localStorage.setItem("xablau_mic_enabled", micEnabled ? "1" : "0");
+    if (!ttsOn) stopSpeaking();
     updateVoiceBtn();
     updateMicUI();
     closeSettings();
@@ -830,11 +1334,18 @@
   });
 
   clearChatBtn.addEventListener("click", () => {
+    stopSpeaking();
     history = [];
-    saveHistory();
-    chatArea.innerHTML = "";
-    chatArea.appendChild(emptyState);
-    emptyState.style.display = "block";
+    const chat = getActiveChat();
+    if (chat){
+      chat.history = [];
+      chat.title = "Nova conversa";
+      chat.updatedAt = Date.now();
+    }
+    saveConversations();
+    syncActiveHistory();
+    renderChatList();
+    renderActiveMessages();
     closeSettings();
   });
 
