@@ -1097,7 +1097,7 @@
     return { mimeType: part.inlineData.mimeType || "image/png", data: part.inlineData.data };
   }
 
-  // ---------- TTS (prioriza voz escolhida da API em pt-BR; evita inglês no fallback) ----------
+  // ---------- TTS (prioriza voz escolhida da API em pt-BR; bloqueia fallback em inglês) ----------
   let currentAudio = null;
   let currentAudioUrl = null;
 
@@ -1134,19 +1134,23 @@
     );
   }
 
-  function speakFallbackPortuguese(text){
-    if (!("speechSynthesis" in window)){ setStatus("pronto"); return; }
+  function speakFallbackPortuguese(text, reason){
+    if (!("speechSynthesis" in window)){ setStatus(reason ? reason : "pronto"); return; }
     const spoken = cleanTextForSpeech(text);
     if (!spoken){ setStatus("pronto"); return; }
 
     const run = () => {
       const ptVoice = pickPortugueseVoice();
+      if (!ptVoice){
+        setStatus((reason ? reason + " · " : "") + "sem voz pt-BR no aparelho");
+        return;
+      }
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(spoken);
-      if (ptVoice) utter.voice = ptVoice;
-      utter.lang = (ptVoice && ptVoice.lang) || "pt-BR";
+      utter.voice = ptVoice;
+      utter.lang = ptVoice.lang || "pt-BR";
       utter.rate = 1.0;
-      utter.onstart = () => setStatus("falando (fallback pt-BR)...");
+      utter.onstart = () => setStatus((reason ? reason + " · " : "") + "falando (fallback pt-BR)...");
       utter.onend = () => setStatus("pronto");
       utter.onerror = () => setStatus("pronto");
       window.speechSynthesis.speak(utter);
@@ -1157,7 +1161,7 @@
         window.speechSynthesis.onvoiceschanged = null;
         run();
       };
-      setTimeout(run, 250);
+      setTimeout(run, 300);
     } else {
       run();
     }
@@ -1202,19 +1206,24 @@
     const spokenText = cleanTextForSpeech(text) || text;
 
     if (!apiKey){
-      speakFallbackPortuguese(spokenText);
+      speakFallbackPortuguese(spokenText, "sem API key");
       return;
     }
 
     try{
       setStatus("gerando voz (" + voice + ")...");
       const body = {
-        contents: [{ parts: [{ text: "Fale em português do Brasil: " + spokenText }] }],
+        contents: [{
+          parts: [{
+            text: "Leia em voz alta em português do Brasil, de forma natural, exatamente o texto a seguir:\n\n" + spokenText
+          }]
+        }],
         generationConfig: {
           responseModalities: ["AUDIO"],
           speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
-            languageCode: "pt-BR"
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: voice }
+            }
           }
         }
       };
@@ -1242,12 +1251,12 @@
         if (currentAudio === audio) currentAudio = null;
       };
       audio.onerror = () => {
-        speakFallbackPortuguese(spokenText);
+        speakFallbackPortuguese(spokenText, "erro player");
       };
       await audio.play();
     } catch(e){
       console.warn("TTS Gemini falhou:", e.message);
-      speakFallbackPortuguese(spokenText);
+      speakFallbackPortuguese(spokenText, "TTS API falhou");
     }
   }
 
