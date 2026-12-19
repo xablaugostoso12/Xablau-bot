@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>xablau bot</title>
+<style>
+  :root{
+    --bg:#060a10;
+    --bg-soft:#0d1420;
+    --panel:#101a28;
+    --line:#1c2a3d;
+    --fg:#e7eef7;
+    --fg-dim:#8ba0ba;
+    --accent:#35e0ff;
+    --accent-dim:#1a5f6e;
+    --user-bubble:#16324a;
+    --bot-bubble:#0f1b2b;
+    --danger:#ff5c5c;
+    --radius:16px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{
+    height:100%;
+    margin:0;
+    background:
+      radial-gradient(ellipse 120% 60% at 50% -10%, #0c2a33 0%, transparent 55%),
+      var(--bg);
+    color:var(--fg);
+    overscroll-behavior:none;
+  }
+  body{
+    display:flex;
+    flex-direction:column;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:14px max(16px, env(safe-area-inset-left,0px)) 12px max(16px, env(safe-area-inset-left,0px));
+    border-bottom:1px solid var(--line);
+    background:rgba(6,10,16,.7);
+    backdrop-filter:blur(6px);
+    position:sticky;
+    top:env(safe-area-inset-top,0px);
+    z-index:5;
+  }
+  .orb{
+    width:34px;height:34px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #bdfaff, var(--accent) 45%, var(--accent-dim) 100%);
+    box-shadow:0 0 14px 2px rgba(53,224,255,.45);
+    flex:0 0 auto;
+    transition:box-shadow .25s ease, transform .25s ease;
+  }
+  .orb.busy{animation:pulse 1.1s ease-in-out infinite;}
+  @keyframes pulse{
+    0%,100%{box-shadow:0 0 14px 2px rgba(53,224,255,.45);transform:scale(1);}
+    50%{box-shadow:0 0 26px 8px rgba(53,224,255,.75);transform:scale(1.08);}
+  }
+  .title-wrap{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;}
+  .title-wrap h1{
+    margin:0;font-size:17px;font-weight:700;letter-spacing:.3px;
+    font-family:"Space Grotesk",-apple-system,sans-serif;
+  }
+  .status{font-size:12px;color:var(--fg-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .icon-btn{
+    background:transparent;border:1px solid var(--line);color:var(--fg-dim);
+    width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    flex:0 0 auto;font-size:15px;
+  }
+  .icon-btn:active{background:var(--panel);}
+
+  /* ---------- Chat area ---------- */
+  main{
+    flex:1 1 auto;
+    overflow-y:auto;
+    padding:16px max(16px, env(safe-area-inset-left,0px));
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .msg{
+    max-width:84%;
+    padding:10px 13px;
+    border-radius:var(--radius);
+    line-height:1.4;
+    font-size:15px;
+    white-space:pre-wrap;
+    word-wrap:break-word;
+    animation:rise .18s ease;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  .msg.user{
+    align-self:flex-end;
+    background:var(--user-bubble);
+    border-bottom-right-radius:4px;
+  }
+  .msg.bot{
+    align-self:flex-start;
+    background:var(--bot-bubble);
+    border:1px solid var(--line);
+    border-bottom-left-radius:4px;
+  }
+  .msg.bot.error{border-color:rgba(255,92,92,.5);color:#ffb3b3;}
+  .msg.media{padding:6px;}
+  .msg.media img, .msg.media video{max-width:100%;border-radius:12px;display:block;}
+  .msg.media audio{width:220px;display:block;}
+  .msg.media .cap{padding:6px 6px 2px;}
+  .meta-row{
+    align-self:flex-start;
+    display:flex;align-items:center;gap:6px;
+    font-size:12px;color:var(--fg-dim);padding-left:4px;
+  }
+  .dots span{
+    display:inline-block;width:6px;height:6px;margin-right:3px;border-radius:50%;
+    background:var(--accent);opacity:.3;animation:blink 1.1s infinite;
+  }
+  .dots span:nth-child(2){animation-delay:.15s;}
+  .dots span:nth-child(3){animation-delay:.3s;}
+  @keyframes blink{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+
+  .empty-state{
+    margin:auto;
+    text-align:center;
+    color:var(--fg-dim);
+    font-size:14px;
+    max-width:300px;
+    line-height:1.6;
+  }
+  .empty-state b{color:var(--fg);}
+
+  /* ---------- Input bar ---------- */
+  footer{
+    flex:0 0 auto;
+    padding:10px max(12px, env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px));
+    border-top:1px solid var(--line);
+    background:rgba(6,10,16,.85);
+    backdrop-filter:blur(6px);
+  }
+  .input-row{
+    display:flex;
+    align-items:flex-end;
+    gap:6px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:6px 6px 6px 12px;
+  }
+  textarea#inputBox{
+    flex:1 1 auto;
+    min-width:0;
+    background:transparent;
+    border:none;
+    outline:none;
+    color:var(--fg);
+    font-size:15px;
+    resize:none;
+    max-height:110px;
+    padding:8px 0;
+    font-family:inherit;
+    line-height:1.35;
+  }
+  textarea#inputBox::placeholder{color:var(--fg-dim);}
+  .round-btn{
+    flex:0 0 auto;
+    width:38px;height:38px;border-radius:50%;
+    border:none;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--bg-soft);
+    color:var(--fg-dim);
+    font-size:16px;
+    transition:background .15s, color .15s, transform .1s;
+  }
+  .round-btn:active{transform:scale(.92);}
+  .round-btn.send{background:var(--accent);color:#04161b;}
+  .round-btn.send:disabled{background:var(--bg-soft);color:var(--fg-dim);opacity:.5;}
+  .round-btn.mic.listening{background:var(--danger);color:#2a0606;animation:pulse 1s infinite;}
+  .round-btn.mic.unsupported{opacity:.3;}
+
+  /* ---------- Settings sheet ---------- */
+  #settingsOverlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);
+    display:none;align-items:flex-end;justify-content:center;z-index:20;
+  }
+  #settingsOverlay.open{display:flex;}
+  #settingsSheet{
+    width:100%;max-width:480px;
+    background:var(--bg-soft);
+    border:1px solid var(--line);
+    border-bottom:none;
+    border-radius:20px 20px 0 0;
+    padding:18px max(18px, env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px));
+    max-height:85vh;
+    overflow-y:auto;
+  }
+  #settingsSheet h2{margin:0 0 14px;font-size:16px;font-family:"Space Grotesk",sans-serif;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;color:var(--fg-dim);margin-bottom:6px;}
+  .field input[type=password], .field input[type=text], .field select{
+    width:100%;background:var(--panel);border:1px solid var(--line);color:var(--fg);
+    border-radius:10px;padding:10px 12px;font-size:14px;outline:none;
+  }
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;border-top:1px solid var(--line);}
+  .toggle-row:first-of-type{border-top:none;}
+  .switch{position:relative;width:42px;height:24px;flex:0 0 auto;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:var(--line);border-radius:999px;transition:.15s;}
+  .slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;}
+  .switch input:checked + .slider{background:var(--accent);}
+  .switch input:checked + .slider:before{transform:translateX(18px);}
+  .sheet-btn{
+    width:100%;margin-top:10px;padding:12px;border:none;border-radius:12px;
+    background:var(--accent);color:#04161b;font-weight:700;font-size:14px;
+  }
+  .sheet-btn.ghost{background:transparent;border:1px solid var(--line);color:var(--fg-dim);font-weight:500;}
+  .hint{font-size:11.5px;color:var(--fg-dim);line-height:1.5;margin-top:4px;}
+  .hint a{color:var(--accent);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="orb" id="orb"></div>
+  <div class="title-wrap">
+    <h1>xablau bot</h1>
+    <div class="status" id="statusLine">pronto</div>
+  </div>
+  <button class="icon-btn" id="voiceBtn" aria-label="Mutar voz">🔊</button>
+  <button class="icon-btn" id="settingsBtn" aria-label="Configurações">⚙</button>
+</header>
+
+<main id="chatArea">
+  <div class="empty-state" id="emptyState">
+    <b>xablau bot</b><br>
+    Pergunte qualquer coisa, peça ajuda com código, Roblox, Discord bot, o que for.<br><br>
+    🎤 grava e manda áudio · 📷 manda foto/vídeo · 🎨 gera imagem · 🔊 muta a voz dele.
+  </div>
+</main>
+
+<footer>
+  <div class="input-row">
+    <button class="round-btn" id="photoBtn" aria-label="Mandar foto ou vídeo">📷</button>
+    <button class="round-btn" id="imageGenBtn" aria-label="Gerar imagem">🎨</button>
+    <textarea id="inputBox" rows="1" placeholder="Fale com o xablau bot..."></textarea>
+    <button class="round-btn mic" id="micBtn" aria-label="Gravar áudio">🎤</button>
+    <button class="round-btn send" id="sendBtn" aria-label="Enviar" disabled>➤</button>
+  </div>
+  <input type="file" id="photoInput" accept="image/*,video/*" hidden>
+</footer>
+
+<div id="settingsOverlay">
+  <div id="settingsSheet">
+    <h2>Configurações</h2>
+
+    <div class="field">
+      <label for="apiKeyInput">Chave da API Gemini</label>
+      <input type="password" id="apiKeyInput" placeholder="AIza... ou AQ...">
+      <div class="hint">Pegue grátis em <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>. Fica salva só neste aparelho (localStorage).</div>
+    </div>
+
+    <div class="field">
+      <label for="voiceSelect">Voz do xablau bot</label>
+      <select id="voiceSelect">
+        <option value="Puck">Puck (animada)</option>
+        <option value="Kore">Kore (firme)</option>
+        <option value="Charon">Charon (grave)</option>
+        <option value="Fenrir">Fenrir (enérgica)</option>
+        <option value="Aoede">Aoede (suave)</option>
+      </select>
+    </div>
+
+    <div class="toggle-row">
+      <span>Falar as respostas em voz alta</span>
+      <label class="switch">
+        <input type="checkbox" id="ttsToggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="toggle-row">
+      <span>Microfone habilitado</span>
+      <label class="switch">
+        <input type="checkbox" id="micEnabledToggle" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <button class="sheet-btn" id="saveSettingsBtn">Salvar</button>
+    <button class="sheet-btn ghost" id="clearChatBtn">Limpar conversa</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const TEXT_MODEL  = "gemini-3.1-flash-lite";
+  const TTS_MODEL   = "gemini-3.1-flash-tts-preview";
+  const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
+  const API_BASE    = "https://generativelanguage.googleapis.com/v1beta/models/";
+
+  const PERSONA =
+    "Você é o xablau bot, um assistente pessoal estilo Jarvis: direto, prestativo, com leve bom humor, " +
+    "sempre disposto a ajudar em qualquer assunto (programação, Roblox, Discord, dúvidas gerais, o que vier). " +
+    "Responda sempre em português do Brasil, em tom natural de conversa falada, já que a resposta pode ser " +
+    "lida em voz alta. Seja relativamente conciso, sem enrolar, a menos que o pedido exija detalhe.";
+
+  const chatArea   = document.getElementById("chatArea");
+  const emptyState = document.getElementById("emptyState");
+  const inputBox   = document.getElementById("inputBox");
+  const sendBtn    = document.getElementById("sendBtn");
+  const micBtn     = document.getElementById("micBtn");
+  const orb        = document.getElementById("orb");
+  const statusLine = document.getElementById("statusLine");
+
+  const photoBtn    = document.getElementById("photoBtn");
+  const photoInput  = document.getElementById("photoInput");
+  const imageGenBtn = document.getElementById("imageGenBtn");
+  const voiceBtn    = document.getElementById("voiceBtn");
+
+  const settingsBtn      = document.getElementById("settingsBtn");
+  const settingsOverlay  = document.getElementById("settingsOverlay");
+  const apiKeyInput      = document.getElementById("apiKeyInput");
+  const voiceSelect      = document.getElementById("voiceSelect");
+  const ttsToggle        = document.getElementById("ttsToggle");
+  const micEnabledToggle = document.getElementById("micEnabledToggle");
+  const saveSettingsBtn  = document.getElementById("saveSettingsBtn");
+  const clearChatBtn     = document.getElementById("clearChatBtn");
+
+  let apiKey     = localStorage.getItem("xablau_api_key") || "";
+  let voice      = localStorage.getItem("xablau_voice") || "Puck";
+  let ttsOn      = localStorage.getItem("xablau_tts") !== "0";
+  let micEnabled = localStorage.getItem("xablau_mic_enabled") !== "0";
+  let history    = JSON.parse(localStorage.getItem("xablau_history") || "[]");
+
+  apiKeyInput.value = apiKey;
+  voiceSelect.value = voice;
+  ttsToggle.checked = ttsOn;
+  micEnabledToggle.checked = micEnabled;
+
+  function setStatus(text){ statusLine.textContent = text; }
+  function setBusy(b){ orb.classList.toggle("busy", b); }
+  function updateVoiceBtn(){ voiceBtn.textContent = ttsOn ? "🔊" : "🔇"; }
+  function updateMicUI(){ micBtn.classList.toggle("unsupported", !micEnabled); }
+  updateVoiceBtn();
+  updateMicUI();
+
+  function saveHistory(){
+    // don't persist image/audio/video bytes to localStorage (quota + privacy) - keep only text turns
+    const trimmed = history.slice(-40).map(turn => {
+      const textPart = (turn.parts || []).find(p => p.text);
+      const hadMedia = (turn.parts || []).some(p => p.inlineData);
+      const text = (textPart && textPart.text) || (hadMedia ? "[mídia enviada]" : "");
+      return { role: turn.role, parts: [{ text: text }] };
+    }).filter(t => t.parts[0].text);
+    try{ localStorage.setItem("xablau_history", JSON.stringify(trimmed)); }
+    catch(e){ /* storage full - ignore, chat still works this session */ }
+  }
+
+  function addBubble(role, text, isError){
+    emptyState.style.display = "none";
+    const div = document.createElement("div");
+    div.className = "msg " + (role === "user" ? "user" : "bot") + (isError ? " error" : "");
+    div.textContent = text;
+    chatArea.appendChild(div);
+    chatArea.scrollTop = chatArea.scrollHeight;
+    return div;
+  }
+
+  function addMediaBubble(role, kind, dataUrl, caption){
+    emptyState.style.display = "none";
+    const div = document.createElement("div");
+    div.className = "msg media " + (role === "user" ? "user" : "bot");
+    let el;
+    if (kind === "image"){
+      el = document.createElement("img");
+      el.src = dataUrl;
+    } else if (kind === "video"){
+      el = document.createElement("video");
+      el.src = dataUrl;
+      el.controls = true;
+      el.playsInline = true;
+    } else {
+      el = document.createElement("audio");
+      el.src = dataUrl;
+      el.controls = true;
+    }
+    div.appendChild(el);
+    if (caption){
+      const cap = document.createElement("div");
+      cap.className = "cap";
+      cap.textContent = caption;
+      div.appendChild(cap);
+    }
+    chatArea.appendChild(div);
+    chatArea.scrollTop = chatArea.scrollHeight;
+    return div;
+  }
+
+  function addThinkingBubble(label){
+    emptyState.style.display = "none";
+    const row = document.createElement("div");
+    row.className = "meta-row";
+    row.innerHTML = '<span class="dots"><span></span><span></span><span></span></span> ' + (label || "pensando");
+    chatArea.appendChild(row);
+    chatArea.scrollTop = chatArea.scrollHeight;
+    return row;
+  }
+
+  // restore previous conversation
+  history.forEach(turn => {
+    const text = (turn.parts && turn.parts[0] && turn.parts[0].text) || "";
+    if (text) addBubble(turn.role === "user" ? "user" : "bot", text);
+  });
+
+  function autoGrow(){
+    inputBox.style.height = "auto";
+    inputBox.style.height = Math.min(inputBox.scrollHeight, 110) + "px";
+    sendBtn.disabled = inputBox.value.trim().length === 0;
+  }
+  inputBox.addEventListener("input", autoGrow);
+  inputBox.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey){
+      e.preventDefault();
+      trySend();
+    }
+  });
+
+  function withTimeout(promise, ms){
+    return Promise.race([
+      promise,
+      new Promise((_, rej) => setTimeout(() => rej(new Error("tempo esgotado, tente de novo")), ms))
+    ]);
+  }
+
+  // ---------- shared fetch helper: timeout + auto-retry on overload ----------
+  async function apiFetch(model, body, timeoutMs){
+    let res, lastErr;
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++){
+      try{
+        res = await withTimeout(
+          fetch(API_BASE + model + ":generateContent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify(body)
+          }),
+          timeoutMs
+        );
+      } catch(e){
+        lastErr = e;
+        res = null;
+      }
+      const overloaded = res && (res.status === 503 || res.status === 429);
+      const timedOut = !res;
+      if ((overloaded || timedOut) && attempt < maxAttempts){
+        setStatus("servidor ocupado, tentando de novo (" + attempt + "/" + (maxAttempts - 1) + ")...");
+        await new Promise(r => setTimeout(r, 1200 * attempt));
+        continue;
+      }
+      break;
+    }
+    if (!res) throw new Error((lastErr && lastErr.message) || "tempo esgotado, tente de novo");
+    if (!res.ok){
+      const errText = await res.text().catch(() => "");
+      const friendly = (res.status === 503 || res.status === 429)
+        ? "Erro " + res.status + " (" + model + "): servidor sobrecarregado ou limite de cota atingido. Espera uns segundos e tenta de novo."
+        : "Erro da API (" + res.status + "): " + (errText.slice(0, 200) || "sem detalhes");
+      throw new Error(friendly);
+    }
+    return res.json();
+  }
+
+  async function callGemini(userText, mediaParts){
+    if (!apiKey){
+      openSettings();
+      throw new Error("Cole sua chave da API Gemini nas configurações primeiro.");
+    }
+    const parts = [];
+    if (userText) parts.push({ text: userText });
+    if (mediaParts && mediaParts.length) parts.push(...mediaParts);
+    history.push({ role: "user", parts: parts });
+
+    const body = {
+      system_instruction: { parts: [{ text: PERSONA }] },
+      contents: history
+    };
+
+    let data;
+    try{
+      data = await apiFetch(TEXT_MODEL, body, 60000);
+    } catch(e){
+      history.pop();
+      throw e;
+    }
+    const reply = data &&
+      data.candidates && data.candidates[0] &&
+      data.candidates[0].content && data.candidates[0].content.parts &&
+      data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+
+    if (!reply){
+      history.pop();
+      throw new Error("A API não retornou texto. Pode ter sido bloqueado por segurança, tente reformular.");
+    }
+    history.push({ role: "model", parts: [{ text: reply }] });
+    saveHistory();
+    return reply;
+  }
+
+  async function generateImage(prompt){
+    const body = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+    };
+    const data = await apiFetch(IMAGE_MODEL, body, 60000);
+    const part = data.candidates && data.candidates[0] && data.candidates[0].content &&
+      data.candidates[0].content.parts && data.candidates[0].content.parts.find(p => p.inlineData);
+    if (!part) throw new Error("O Gemini não retornou nenhuma imagem dessa vez, tenta descrever de outro jeito.");
+    return { mimeType: part.inlineData.mimeType || "image/png", data: part.inlineData.data };
+  }
+
+  // ---------- TTS ----------
+  function pcmToWavBlob(base64Pcm, sampleRate){
+    const binary = atob(base64Pcm);
+    const len = binary.length;
+    const pcm = new Uint8Array(len);
+    for (let i = 0; i < len; i++) pcm[i] = binary.charCodeAt(i);
+
+    const numChannels = 1, bitsPerSample = 16;
+    const byteRate = sampleRate * numChannels * bitsPerSample / 8;
+    const blockAlign = numChannels * bitsPerSample / 8;
+    const buffer = new ArrayBuffer(44 + pcm.length);
+    const view = new DataView(buffer);
+
+    function writeStr(offset, str){ for (let i=0;i<str.length;i++) view.setUint8(offset+i, str.charCodeAt(i)); }
+
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + pcm.length, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeStr(36, "data");
+    view.setUint32(40, pcm.length, true);
+    new Uint8Array(buffer, 44).set(pcm);
+
+    return new Blob([buffer], { type: "audio/wav" });
+  }
+
+  async function speak(text){
+    if (!ttsOn || !apiKey) return;
+    try{
+      setStatus("gerando voz...");
+      const body = {
+        contents: [{ parts: [{ text: text }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
+            languageCode: "pt-BR"
+          }
+        }
+      };
+      const data = await apiFetch(TTS_MODEL, body, 45000);
+      const part = data.candidates && data.candidates[0] && data.candidates[0].content &&
+                   data.candidates[0].content.parts && data.candidates[0].content.parts[0];
+      const audioB64 = part && part.inlineData && part.inlineData.data;
+      if (!audioB64) throw new Error("sem áudio na resposta");
+
+      let rate = 24000;
+      const mt = part.inlineData.mimeType || "";
+      const m = mt.match(/rate=(\d+)/);
+      if (m) rate = parseInt(m[1], 10);
+
+      const blob = pcmToWavBlob(audioB64, rate);
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      setStatus("falando...");
+      audio.onended = () => { setStatus("pronto"); URL.revokeObjectURL(url); };
+      await audio.play().catch(()=>{ setStatus("pronto"); });
+    } catch(e){
+      setStatus("pronto");
+      console.warn("TTS error:", e.message);
+    }
+  }
+
+  // ---------- Send flow (text) ----------
+  async function trySend(){
+    const text = inputBox.value.trim();
+    if (!text) return;
+    inputBox.value = "";
+    autoGrow();
+    addBubble("user", text);
+    sendBtn.disabled = true;
+    setBusy(true);
+    setStatus("pensando...");
+    const thinkingRow = addThinkingBubble();
+
+    try{
+      const reply = await callGemini(text);
+      thinkingRow.remove();
+      addBubble("bot", reply);
+      setStatus("pronto");
+      await speak(reply);
+    } catch(err){
+      thinkingRow.remove();
+      addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
+      setStatus("pronto");
+    } finally{
+      setBusy(false);
+      autoGrow();
+    }
+  }
+  sendBtn.addEventListener("click", trySend);
+
+  // ---------- Send photo / video ----------
+  const MAX_MEDIA_BYTES = 18 * 1024 * 1024;
+
+  photoBtn.addEventListener("click", () => photoInput.click());
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files[0];
+    if (!file) return;
+    const isVideo = file.type.startsWith("video/");
+    const isImage = file.type.startsWith("image/");
+    if (!isVideo && !isImage){
+      addBubble("bot", "Esse tipo de arquivo eu não consigo analisar. Manda foto ou vídeo.", true);
+      photoInput.value = "";
+      return;
+    }
+    if (file.size > MAX_MEDIA_BYTES){
+      addBubble("bot", "Esse arquivo tá grande demais (" + (file.size/1024/1024).toFixed(1) + " MB). Tenta um vídeo mais curto ou uma foto menor, até uns 15-18 MB.", true);
+      photoInput.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result;
+      const base64 = (dataUrl.split(",")[1]) || "";
+      const promptText = inputBox.value.trim();
+      inputBox.value = "";
+      autoGrow();
+      addMediaBubble("user", isVideo ? "video" : "image", dataUrl, promptText);
+      sendBtn.disabled = true;
+      setBusy(true);
+      setStatus(isVideo ? "analisando vídeo..." : "analisando imagem...");
+      const thinkingRow = addThinkingBubble(isVideo ? "assistindo" : "olhando");
+      try{
+        const defaultPrompt = isVideo
+          ? "Descreva esse vídeo e me ajude com isso."
+          : "Descreva o que tem nessa imagem e me ajude com isso.";
+        const reply = await callGemini(
+          promptText || defaultPrompt,
+          [{ inlineData: { mimeType: file.type, data: base64 } }]
+        );
+        thinkingRow.remove();
+        addBubble("bot", reply);
+        setStatus("pronto");
+        await speak(reply);
+      } catch(err){
+        thinkingRow.remove();
+        addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
+        setStatus("pronto");
+      } finally{
+        setBusy(false);
+        photoInput.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // ---------- Generate image ----------
+  imageGenBtn.addEventListener("click", async () => {
+    if (!apiKey){ openSettings(); return; }
+    const prompt = inputBox.value.trim();
+    if (!prompt){
+      addBubble("bot", "Escreve o que você quer que eu desenhe, depois toca no 🎨.", true);
+      return;
+    }
+    inputBox.value = "";
+    autoGrow();
+    addBubble("user", "🎨 " + prompt);
+    sendBtn.disabled = true;
+    setBusy(true);
+    setStatus("gerando imagem...");
+    const thinkingRow = addThinkingBubble("desenhando");
+    try{
+      const img = await generateImage(prompt);
+      thinkingRow.remove();
+      addMediaBubble("bot", "image", "data:" + img.mimeType + ";base64," + img.data, "");
+      setStatus("pronto");
+    } catch(err){
+      thinkingRow.remove();
+      addBubble("bot", err.message || "Não consegui gerar a imagem.", true);
+      setStatus("pronto");
+    } finally{
+      setBusy(false);
+    }
+  });
+
+  // ---------- Microphone: record and send real audio ----------
+  let mediaRecorder = null;
+  let recordedChunks = [];
+  let recording = false;
+
+  function pickAudioMime(){
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported){
+      if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) return "audio/webm;codecs=opus";
+      if (MediaRecorder.isTypeSupported("audio/mp4")) return "audio/mp4";
+      if (MediaRecorder.isTypeSupported("audio/ogg;codecs=opus")) return "audio/ogg;codecs=opus";
+    }
+    return "";
+  }
+
+  async function startRecording(){
+    if (!micEnabled){
+      addBubble("bot", "O microfone tá desativado nas configurações (⚙). Ative lá pra gravar áudio.", true);
+      return;
+    }
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+      addBubble("bot", "Esse navegador bloqueou o microfone neste endereço (" + location.protocol + "). Abra via http://localhost (Termux) ou HTTPS.", true);
+      return;
+    }
+    let stream;
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch(e){
+      addBubble("bot", "Erro no microfone (" + e.name + "): " + (e.message || "sem detalhes") + " — abra via http://localhost ou HTTPS, não pelo gerenciador de arquivos.", true);
+      return;
+    }
+    recordedChunks = [];
+    const mimeType = pickAudioMime();
+    try{
+      mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch(e){
+      mediaRecorder = new MediaRecorder(stream);
+    }
+    const usedMime = mediaRecorder.mimeType || mimeType || "audio/webm";
+
+    mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      recording = false;
+      micBtn.classList.remove("listening");
+      if (!recordedChunks.length){ setStatus("pronto"); return; }
+
+      const blob = new Blob(recordedChunks, { type: usedMime });
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = reader.result;
+        const base64 = (dataUrl.split(",")[1]) || "";
+        const promptText = inputBox.value.trim();
+        inputBox.value = "";
+        autoGrow();
+        addMediaBubble("user", "audio", dataUrl, promptText);
+        sendBtn.disabled = true;
+        setBusy(true);
+        setStatus("ouvindo o áudio...");
+        const thinkingRow = addThinkingBubble("ouvindo");
+        try{
+          const reply = await callGemini(
+            promptText || "Ouça esse áudio e responda ou me ajude com o que eu pedi nele.",
+            [{ inlineData: { mimeType: usedMime.split(";")[0], data: base64 } }]
+          );
+          thinkingRow.remove();
+          addBubble("bot", reply);
+          setStatus("pronto");
+          await speak(reply);
+        } catch(err){
+          thinkingRow.remove();
+          addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
+          setStatus("pronto");
+        } finally{
+          setBusy(false);
+        }
+      };
+      reader.readAsDataURL(blob);
+    };
+
+    mediaRecorder.start();
+    recording = true;
+    micBtn.classList.add("listening");
+    setStatus("gravando... toca no 🎤 de novo pra enviar");
+  }
+
+  function stopRecording(){
+    if (mediaRecorder && recording) mediaRecorder.stop();
+  }
+
+  micBtn.addEventListener("click", () => {
+    if (recording) stopRecording(); else startRecording();
+  });
+
+  // ---------- Quick voice mute ----------
+  voiceBtn.addEventListener("click", () => {
+    ttsOn = !ttsOn;
+    ttsToggle.checked = ttsOn;
+    localStorage.setItem("xablau_tts", ttsOn ? "1" : "0");
+    updateVoiceBtn();
+  });
+
+  // ---------- Settings sheet ----------
+  function openSettings(){ settingsOverlay.classList.add("open"); }
+  function closeSettings(){ settingsOverlay.classList.remove("open"); }
+  settingsBtn.addEventListener("click", openSettings);
+  settingsOverlay.addEventListener("click", (e) => { if (e.target === settingsOverlay) closeSettings(); });
+
+  saveSettingsBtn.addEventListener("click", () => {
+    apiKey     = apiKeyInput.value.trim();
+    voice      = voiceSelect.value;
+    ttsOn      = ttsToggle.checked;
+    micEnabled = micEnabledToggle.checked;
+    localStorage.setItem("xablau_api_key", apiKey);
+    localStorage.setItem("xablau_voice", voice);
+    localStorage.setItem("xablau_tts", ttsOn ? "1" : "0");
+    localStorage.setItem("xablau_mic_enabled", micEnabled ? "1" : "0");
+    updateVoiceBtn();
+    updateMicUI();
+    closeSettings();
+    setStatus("pronto");
+  });
+
+  clearChatBtn.addEventListener("click", () => {
+    history = [];
+    saveHistory();
+    chatArea.innerHTML = "";
+    chatArea.appendChild(emptyState);
+    emptyState.style.display = "block";
+    closeSettings();
+  });
+
+  if (!apiKey){ setTimeout(openSettings, 400); }
+  autoGrow();
+})();
+</script>
+</body>
+</html>
