@@ -16,6 +16,8 @@
     --accent-dim:#1a5f6e;
     --user-bubble:#16324a;
     --bot-bubble:#0f1b2b;
+    --code-bg:#14171c;
+    --code-line:#2a303a;
     --danger:#ff5c5c;
     --radius:16px;
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -89,7 +91,7 @@
   .msg-wrap{
     display:flex;
     flex-direction:column;
-    max-width:84%;
+    max-width:88%;
     animation:rise .18s ease;
   }
   .msg-wrap.user{align-self:flex-end;align-items:flex-end;}
@@ -99,7 +101,7 @@
     max-width:100%;
     padding:10px 13px;
     border-radius:var(--radius);
-    line-height:1.4;
+    line-height:1.42;
     font-size:15px;
     white-space:pre-wrap;
     word-wrap:break-word;
@@ -113,12 +115,59 @@
     background:var(--bot-bubble);
     border:1px solid var(--line);
     border-bottom-left-radius:4px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
   }
   .msg.bot.error{border-color:rgba(255,92,92,.5);color:#ffb3b3;}
   .msg.media{padding:6px;}
   .msg.media img, .msg.media video{max-width:100%;border-radius:12px;display:block;}
   .msg.media audio{width:220px;display:block;}
   .msg.media .cap{padding:6px 6px 2px;}
+
+  .bot-text{white-space:pre-wrap;word-wrap:break-word;}
+
+  .code-box{
+    background:var(--code-bg);
+    border:1px solid var(--code-line);
+    border-radius:12px;
+    overflow:hidden;
+  }
+  .code-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:6px 10px;
+    background:#1b1f26;
+    border-bottom:1px solid var(--code-line);
+    font-size:11.5px;
+    color:#b8c2d1;
+  }
+  .code-lang{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    text-transform:lowercase;
+  }
+  .code-copy-btn{
+    background:#262c36;
+    border:1px solid #39414f;
+    color:#e7eef7;
+    border-radius:7px;
+    padding:3px 8px;
+    font-size:11px;
+    cursor:pointer;
+  }
+  .code-copy-btn.done{border-color:var(--accent);color:var(--accent);}
+  .code-box pre{
+    margin:0;
+    padding:10px 12px;
+    overflow-x:auto;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:13px;
+    line-height:1.45;
+    color:#dfe6f0;
+    white-space:pre;
+  }
 
   .msg-actions{
     display:flex;
@@ -405,7 +454,7 @@
     <div class="field">
       <label for="apiKeyInput">Chave da API Gemini</label>
       <input type="password" id="apiKeyInput" placeholder="AIza... ou AQ...">
-      <div class="hint">Pegue grátis em <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>. Fica salva só neste aparelho (localStorage).</div>
+      <div class="hint">Pegue grátis em <a href="[https://aistudio.google.com/apikey](https://aistudio.google.com/apikey)" target="_blank">[aistudio.google.com/apikey](https://aistudio.google.com/apikey)</a>. Fica salva só neste aparelho (localStorage).</div>
     </div>
 
     <div class="field">
@@ -443,10 +492,11 @@
 (function(){
   "use strict";
 
+  const BOT_NAME    = "xablau bot";
   const TEXT_MODEL  = "gemini-3.1-flash-lite";
   const TTS_MODEL   = "gemini-3.1-flash-tts-preview";
   const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
-  const API_BASE    = "https://generativelanguage.googleapis.com/v1beta/models/";
+  const API_BASE    = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)";
 
   const PERSONA =
     "Você é o xablau bot, um assistente pessoal estilo Jarvis: direto, prestativo, com leve bom humor, " +
@@ -495,6 +545,9 @@
   let ttsOn      = localStorage.getItem("xablau_tts") !== "0";
   let micEnabled = localStorage.getItem("xablau_mic_enabled") !== "0";
 
+  // Mantém o nome da IA fixo; o nome da conversa fica no status
+  headerTitle.textContent = BOT_NAME;
+
   // ---------- Multi-conversation storage ----------
   let conversations = [];
   let activeChatId  = localStorage.getItem("xablau_active_chat") || "";
@@ -511,7 +564,6 @@
     } catch(e){
       conversations = [];
     }
-    // migração automática do histórico antigo único
     if (!conversations.length){
       let legacy = [];
       try{ legacy = JSON.parse(localStorage.getItem("xablau_history") || "[]"); } catch(e){}
@@ -544,7 +596,8 @@
   function syncActiveHistory(){
     const chat = getActiveChat();
     history = chat ? chat.history : [];
-    headerTitle.textContent = (chat && chat.title !== "Nova conversa") ? chat.title : "xablau bot";
+    headerTitle.textContent = BOT_NAME;
+    setStatus(chat && chat.title && chat.title !== "Nova conversa" ? chat.title : "pronto");
   }
 
   function saveConversations(){
@@ -574,7 +627,7 @@
         const firstUser = history.find(t => t.role === "user" && t.parts?.[0]?.text);
         if (firstUser) chat.title = titleFromText(firstUser.parts[0].text);
       }
-      headerTitle.textContent = chat.title !== "Nova conversa" ? chat.title : "xablau bot";
+      headerTitle.textContent = BOT_NAME;
     }
     saveConversations();
     renderChatList();
@@ -755,7 +808,7 @@
   updateMicUI();
 
   // ---------- Clipboard helper ----------
-  async function copyText(text, btn){
+  async function copyText(text, btn, defaultLabel){
     let ok = false;
     if (navigator.clipboard && navigator.clipboard.writeText){
       try{ await navigator.clipboard.writeText(text); ok = true; } catch(e){}
@@ -772,14 +825,45 @@
       ta.remove();
     }
     if (btn){
-      const old = btn.textContent;
+      const label = defaultLabel || btn.textContent;
       btn.textContent = ok ? "✓ copiado" : "erro";
       btn.classList.toggle("done", ok);
       setTimeout(() => {
-        btn.textContent = old;
+        btn.textContent = label;
         btn.classList.remove("done");
       }, 1500);
     }
+  }
+
+  // Divide resposta da IA apenas em texto normal e blocos ```codigo```
+  function splitBotSegments(text){
+    const segments = [];
+    const regex = /```([a-zA-Z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)```/g;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = regex.exec(text)) !== null){
+      if (match.index > lastIndex){
+        const plain = text.slice(lastIndex, match.index);
+        if (plain.trim()) segments.push({ type: "text", value: plain });
+      }
+      segments.push({
+        type: "code",
+        lang: (match[1] || "código").trim(),
+        value: (match[2] || "").replace(/\r?\n$/, "")
+      });
+      lastIndex = regex.lastIndex;
+    }
+
+    if (lastIndex < text.length){
+      const tail = text.slice(lastIndex);
+      if (tail.trim()) segments.push({ type: "text", value: tail });
+    }
+
+    if (!segments.length){
+      segments.push({ type: "text", value: text });
+    }
+    return segments;
   }
 
   function addBubble(role, text, isError){
@@ -789,10 +873,50 @@
 
     const div = document.createElement("div");
     div.className = "msg " + (role === "user" ? "user" : "bot") + (isError ? " error" : "");
-    div.textContent = text;
+
+    if (role !== "user" && !isError){
+      const segments = splitBotSegments(text);
+      segments.forEach(seg => {
+        if (seg.type === "code"){
+          const box = document.createElement("div");
+          box.className = "code-box";
+
+          const head = document.createElement("div");
+          head.className = "code-head";
+
+          const langEl = document.createElement("span");
+          langEl.className = "code-lang";
+          langEl.textContent = seg.lang;
+          head.appendChild(langEl);
+
+          const copyCodeBtn = document.createElement("button");
+          copyCodeBtn.className = "code-copy-btn";
+          copyCodeBtn.type = "button";
+          copyCodeBtn.textContent = "Copiar código";
+          copyCodeBtn.addEventListener("click", () => copyText(seg.value, copyCodeBtn, "Copiar código"));
+          head.appendChild(copyCodeBtn);
+
+          const pre = document.createElement("pre");
+          const code = document.createElement("code");
+          code.textContent = seg.value;
+          pre.appendChild(code);
+
+          box.appendChild(head);
+          box.appendChild(pre);
+          div.appendChild(box);
+        } else {
+          const t = document.createElement("div");
+          t.className = "bot-text";
+          t.textContent = seg.value;
+          div.appendChild(t);
+        }
+      });
+    } else {
+      div.textContent = text;
+    }
+
     wrap.appendChild(div);
 
-    // Botão de copiar (e ouvir) SOMENTE nas mensagens da IA
     if (role !== "user" && !isError){
       const actions = document.createElement("div");
       actions.className = "msg-actions";
@@ -801,7 +925,7 @@
       copyBtn.className = "action-btn";
       copyBtn.type = "button";
       copyBtn.textContent = "📋 copiar";
-      copyBtn.addEventListener("click", () => copyText(text, copyBtn));
+      copyBtn.addEventListener("click", () => copyText(text, copyBtn, "📋 copiar"));
       actions.appendChild(copyBtn);
 
       const playBtn = document.createElement("button");
@@ -973,7 +1097,7 @@
     return { mimeType: part.inlineData.mimeType || "image/png", data: part.inlineData.data };
   }
 
-  // ---------- TTS corrigido (player único + fallback SpeechSynthesis) ----------
+  // ---------- TTS (prioriza voz escolhida da API em pt-BR; evita inglês no fallback) ----------
   let currentAudio = null;
   let currentAudioUrl = null;
 
@@ -991,22 +1115,55 @@
     }
   }
 
-  function speakFallbackBrowser(text){
+  function cleanTextForSpeech(text){
+    return text
+      .replace(/```[\s\S]*?```/g, " código omitido ")
+      .replace(/[*_`#]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function pickPortugueseVoice(){
+    if (!("speechSynthesis" in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    return (
+      voices.find(v => /pt[-_]BR/i.test(v.lang) && /google|natural|neural/i.test(v.name)) ||
+      voices.find(v => /pt[-_]BR/i.test(v.lang)) ||
+      voices.find(v => /^pt/i.test(v.lang)) ||
+      null
+    );
+  }
+
+  function speakFallbackPortuguese(text){
     if (!("speechSynthesis" in window)){ setStatus("pronto"); return; }
-    try{
+    const spoken = cleanTextForSpeech(text);
+    if (!spoken){ setStatus("pronto"); return; }
+
+    const run = () => {
+      const ptVoice = pickPortugueseVoice();
+      if (!ptVoice){
+        setStatus("sem voz pt-BR no aparelho");
+        return;
+      }
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = "pt-BR";
-      utter.rate = 1.02;
-      const voices = window.speechSynthesis.getVoices();
-      const pt = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("pt"));
-      if (pt) utter.voice = pt;
-      utter.onstart = () => setStatus("falando...");
+      const utter = new SpeechSynthesisUtterance(spoken);
+      utter.voice = ptVoice;
+      utter.lang = ptVoice.lang || "pt-BR";
+      utter.rate = 1.0;
+      utter.onstart = () => setStatus("falando (fallback pt-BR)...");
       utter.onend = () => setStatus("pronto");
       utter.onerror = () => setStatus("pronto");
       window.speechSynthesis.speak(utter);
-    } catch(e){
-      setStatus("pronto");
+    };
+
+    if (window.speechSynthesis.getVoices().length === 0){
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.onvoiceschanged = null;
+        run();
+      };
+      setTimeout(run, 250);
+    } else {
+      run();
     }
   }
 
@@ -1046,15 +1203,17 @@
     if ((!ttsOn && !force) || !text) return;
     stopSpeaking();
 
+    const spokenText = cleanTextForSpeech(text) || text;
+
     if (!apiKey){
-      speakFallbackBrowser(text);
+      speakFallbackPortuguese(spokenText);
       return;
     }
 
     try{
-      setStatus("gerando voz...");
+      setStatus("gerando voz (" + voice + ")...");
       const body = {
-        contents: [{ parts: [{ text: text }] }],
+        contents: [{ parts: [{ text: "Fale em português do Brasil: " + spokenText }] }],
         generationConfig: {
           responseModalities: ["AUDIO"],
           speechConfig: {
@@ -1080,19 +1239,19 @@
       const audio = new Audio(url);
       currentAudio = audio;
 
-      setStatus("falando...");
+      setStatus("falando (" + voice + ")...");
       audio.onended = () => {
         setStatus("pronto");
         if (currentAudioUrl === url){ URL.revokeObjectURL(url); currentAudioUrl = null; }
         if (currentAudio === audio) currentAudio = null;
       };
       audio.onerror = () => {
-        speakFallbackBrowser(text);
+        speakFallbackPortuguese(spokenText);
       };
       await audio.play();
     } catch(e){
-      console.warn("TTS Gemini falhou, usando fallback do navegador:", e.message);
-      speakFallbackBrowser(text);
+      console.warn("TTS Gemini falhou:", e.message);
+      speakFallbackPortuguese(spokenText);
     }
   }
 
@@ -1330,7 +1489,7 @@
     updateVoiceBtn();
     updateMicUI();
     closeSettings();
-    setStatus("pronto");
+    syncActiveHistory();
   });
 
   clearChatBtn.addEventListener("click", () => {
