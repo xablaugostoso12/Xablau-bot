@@ -401,7 +401,6 @@
     <h1 id="headerTitle">xablau bot</h1>
     <div class="status" id="statusLine">pronto</div>
   </div>
-  <button class="icon-btn" id="voiceBtn" aria-label="Mutar voz">🔊</button>
   <button class="icon-btn" id="settingsBtn" aria-label="Configurações">⚙</button>
 </header>
 
@@ -409,7 +408,7 @@
   <div class="empty-state" id="emptyState">
     <b>xablau bot</b><br>
     Pergunte qualquer coisa, peça ajuda com código, Roblox, Discord bot, o que for.<br><br>
-    Arraste da borda esquerda para abrir conversas · 🎤 áudio · 📷 foto/vídeo · 🎨 imagem · 🔊 voz.
+    Arraste da borda esquerda para abrir conversas · 🎤 áudio · 📷 foto/vídeo · 🎨 imagem.
   </div>
 </main>
 
@@ -457,24 +456,6 @@
       <div class="hint">Pegue grátis em <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>. Fica salva só neste aparelho (localStorage).</div>
     </div>
 
-    <div class="field">
-      <label for="voiceSelect">Voz do xablau bot</label>
-      <select id="voiceSelect">
-        <option value="Puck">Puck (animada)</option>
-        <option value="Kore">Kore (firme)</option>
-        <option value="Charon">Charon (grave)</option>
-        <option value="Fenrir">Fenrir (enérgica)</option>
-        <option value="Aoede">Aoede (suave)</option>
-      </select>
-    </div>
-
-    <div class="toggle-row">
-      <span>Falar as respostas em voz alta</span>
-      <label class="switch">
-        <input type="checkbox" id="ttsToggle" checked>
-        <span class="slider"></span>
-      </label>
-    </div>
     <div class="toggle-row">
       <span>Microfone habilitado</span>
       <label class="switch">
@@ -494,15 +475,13 @@
 
   const BOT_NAME    = "xablau bot";
   const TEXT_MODEL  = "gemini-3.1-flash-lite";
-  const TTS_MODEL   = "gemini-3.1-flash-tts-preview";
   const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
   const API_BASE    = "https://generativelanguage.googleapis.com/v1beta/models/";
 
   const PERSONA =
     "Você é o xablau bot, um assistente pessoal estilo Jarvis: direto, prestativo, com leve bom humor, " +
     "sempre disposto a ajudar em qualquer assunto (programação, Roblox, Discord, dúvidas gerais, o que vier). " +
-    "Responda sempre em português do Brasil, em tom natural de conversa falada, já que a resposta pode ser " +
-    "lida em voz alta. Seja relativamente conciso, sem enrolar, a menos que o pedido exija detalhe.";
+    "Responda sempre em português do Brasil, de forma clara e concisa, sem enrolar, a menos que o pedido exija detalhe.";
 
   const chatArea    = document.getElementById("chatArea");
   const emptyState  = document.getElementById("emptyState");
@@ -516,7 +495,6 @@
   const photoBtn    = document.getElementById("photoBtn");
   const photoInput  = document.getElementById("photoInput");
   const imageGenBtn = document.getElementById("imageGenBtn");
-  const voiceBtn    = document.getElementById("voiceBtn");
 
   const drawerBtn      = document.getElementById("drawerBtn");
   const drawerOverlay  = document.getElementById("drawerOverlay");
@@ -534,18 +512,13 @@
   const settingsBtn      = document.getElementById("settingsBtn");
   const settingsOverlay  = document.getElementById("settingsOverlay");
   const apiKeyInput      = document.getElementById("apiKeyInput");
-  const voiceSelect      = document.getElementById("voiceSelect");
-  const ttsToggle        = document.getElementById("ttsToggle");
   const micEnabledToggle = document.getElementById("micEnabledToggle");
   const saveSettingsBtn  = document.getElementById("saveSettingsBtn");
   const clearChatBtn     = document.getElementById("clearChatBtn");
 
   let apiKey     = localStorage.getItem("xablau_api_key") || "";
-  let voice      = localStorage.getItem("xablau_voice") || "Puck";
-  let ttsOn      = localStorage.getItem("xablau_tts") !== "0";
   let micEnabled = localStorage.getItem("xablau_mic_enabled") !== "0";
 
-  // Mantém o nome da IA fixo; o nome da conversa fica no status
   headerTitle.textContent = BOT_NAME;
 
   // ---------- Multi-conversation storage ----------
@@ -796,15 +769,11 @@
   }, { passive: true });
 
   apiKeyInput.value = apiKey;
-  voiceSelect.value = voice;
-  ttsToggle.checked = ttsOn;
   micEnabledToggle.checked = micEnabled;
 
   function setStatus(text){ statusLine.textContent = text; }
   function setBusy(b){ orb.classList.toggle("busy", b); }
-  function updateVoiceBtn(){ voiceBtn.textContent = ttsOn ? "🔊" : "🔇"; }
   function updateMicUI(){ micBtn.classList.toggle("unsupported", !micEnabled); }
-  updateVoiceBtn();
   updateMicUI();
 
   // ---------- Clipboard helper ----------
@@ -927,13 +896,6 @@
       copyBtn.textContent = "📋 copiar";
       copyBtn.addEventListener("click", () => copyText(text, copyBtn, "📋 copiar"));
       actions.appendChild(copyBtn);
-
-      const playBtn = document.createElement("button");
-      playBtn.className = "action-btn";
-      playBtn.type = "button";
-      playBtn.textContent = "🔊 ouvir";
-      playBtn.addEventListener("click", () => speak(text, true));
-      actions.appendChild(playBtn);
 
       wrap.appendChild(actions);
     }
@@ -1097,169 +1059,6 @@
     return { mimeType: part.inlineData.mimeType || "image/png", data: part.inlineData.data };
   }
 
-  // ---------- TTS (prioriza voz escolhida da API em pt-BR; bloqueia fallback em inglês) ----------
-  let currentAudio = null;
-  let currentAudioUrl = null;
-
-  function stopSpeaking(){
-    if (currentAudio){
-      try{ currentAudio.pause(); } catch(e){}
-      currentAudio = null;
-    }
-    if (currentAudioUrl){
-      try{ URL.revokeObjectURL(currentAudioUrl); } catch(e){}
-      currentAudioUrl = null;
-    }
-    if ("speechSynthesis" in window){
-      try{ window.speechSynthesis.cancel(); } catch(e){}
-    }
-  }
-
-  function cleanTextForSpeech(text){
-    return text
-      .replace(/```[\s\S]*?```/g, " código omitido ")
-      .replace(/[*_`#]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  function pickPortugueseVoice(){
-    if (!("speechSynthesis" in window)) return null;
-    const voices = window.speechSynthesis.getVoices() || [];
-    return (
-      voices.find(v => /pt[-_]BR/i.test(v.lang) && /google|natural|neural/i.test(v.name)) ||
-      voices.find(v => /pt[-_]BR/i.test(v.lang)) ||
-      voices.find(v => /^pt/i.test(v.lang)) ||
-      null
-    );
-  }
-
-  function speakFallbackPortuguese(text, reason){
-    if (!("speechSynthesis" in window)){ setStatus(reason ? reason : "pronto"); return; }
-    const spoken = cleanTextForSpeech(text);
-    if (!spoken){ setStatus("pronto"); return; }
-
-    const run = () => {
-      const ptVoice = pickPortugueseVoice();
-      if (!ptVoice){
-        setStatus((reason ? reason + " · " : "") + "sem voz pt-BR no aparelho");
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(spoken);
-      utter.voice = ptVoice;
-      utter.lang = ptVoice.lang || "pt-BR";
-      utter.rate = 1.0;
-      utter.onstart = () => setStatus((reason ? reason + " · " : "") + "falando (fallback pt-BR)...");
-      utter.onend = () => setStatus("pronto");
-      utter.onerror = () => setStatus("pronto");
-      window.speechSynthesis.speak(utter);
-    };
-
-    if (window.speechSynthesis.getVoices().length === 0){
-      window.speechSynthesis.onvoiceschanged = () => {
-        window.speechSynthesis.onvoiceschanged = null;
-        run();
-      };
-      setTimeout(run, 300);
-    } else {
-      run();
-    }
-  }
-
-  function pcmToWavBlob(base64Pcm, sampleRate){
-    const binary = atob(base64Pcm);
-    const len = binary.length;
-    const pcm = new Uint8Array(len);
-    for (let i = 0; i < len; i++) pcm[i] = binary.charCodeAt(i);
-
-    const numChannels = 1, bitsPerSample = 16;
-    const byteRate = sampleRate * numChannels * bitsPerSample / 8;
-    const blockAlign = numChannels * bitsPerSample / 8;
-    const buffer = new ArrayBuffer(44 + pcm.length);
-    const view = new DataView(buffer);
-
-    function writeStr(offset, str){ for (let i=0;i<str.length;i++) view.setUint8(offset+i, str.charCodeAt(i)); }
-
-    writeStr(0, "RIFF");
-    view.setUint32(4, 36 + pcm.length, true);
-    writeStr(8, "WAVE");
-    writeStr(12, "fmt ");
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true);
-    view.setUint16(22, numChannels, true);
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, byteRate, true);
-    view.setUint16(32, blockAlign, true);
-    view.setUint16(34, bitsPerSample, true);
-    writeStr(36, "data");
-    view.setUint32(40, pcm.length, true);
-    new Uint8Array(buffer, 44).set(pcm);
-
-    return new Blob([buffer], { type: "audio/wav" });
-  }
-
-  async function speak(text, force){
-    if ((!ttsOn && !force) || !text) return;
-    stopSpeaking();
-
-    const spokenText = cleanTextForSpeech(text) || text;
-
-    if (!apiKey){
-      speakFallbackPortuguese(spokenText, "sem API key");
-      return;
-    }
-
-    try{
-      setStatus("gerando voz (" + voice + ")...");
-      const body = {
-        contents: [{
-          parts: [{
-            text: "Leia em voz alta em português do Brasil, de forma natural, exatamente o texto a seguir:\n\n" + spokenText
-          }]
-        }],
-        generationConfig: {
-          responseModalities: ["AUDIO"],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: voice }
-            }
-          }
-        }
-      };
-      const data = await apiFetch(TTS_MODEL, body, 45000);
-      const part = data.candidates && data.candidates[0] && data.candidates[0].content &&
-                   data.candidates[0].content.parts && data.candidates[0].content.parts[0];
-      const audioB64 = part && part.inlineData && part.inlineData.data;
-      if (!audioB64) throw new Error("sem áudio na resposta");
-
-      let rate = 24000;
-      const mt = part.inlineData.mimeType || "";
-      const m = mt.match(/rate=(\d+)/);
-      if (m) rate = parseInt(m[1], 10);
-
-      const blob = pcmToWavBlob(audioB64, rate);
-      const url = URL.createObjectURL(blob);
-      currentAudioUrl = url;
-      const audio = new Audio(url);
-      currentAudio = audio;
-
-      setStatus("falando (" + voice + ")...");
-      audio.onended = () => {
-        setStatus("pronto");
-        if (currentAudioUrl === url){ URL.revokeObjectURL(url); currentAudioUrl = null; }
-        if (currentAudio === audio) currentAudio = null;
-      };
-      audio.onerror = () => {
-        speakFallbackPortuguese(spokenText, "erro player");
-      };
-      await audio.play();
-    } catch(e){
-      console.warn("TTS Gemini falhou:", e.message);
-      speakFallbackPortuguese(spokenText, "TTS API falhou");
-    }
-  }
-
   // ---------- Send flow (text) ----------
   async function trySend(){
     const text = inputBox.value.trim();
@@ -1277,7 +1076,6 @@
       thinkingRow.remove();
       addBubble("bot", reply);
       setStatus("pronto");
-      await speak(reply);
     } catch(err){
       thinkingRow.remove();
       addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
@@ -1331,7 +1129,6 @@
         thinkingRow.remove();
         addBubble("bot", reply);
         setStatus("pronto");
-        await speak(reply);
       } catch(err){
         thinkingRow.remove();
         addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
@@ -1440,7 +1237,6 @@
           thinkingRow.remove();
           addBubble("bot", reply);
           setStatus("pronto");
-          await speak(reply);
         } catch(err){
           thinkingRow.remove();
           addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
@@ -1466,15 +1262,6 @@
     if (recording) stopRecording(); else startRecording();
   });
 
-  // ---------- Quick voice mute ----------
-  voiceBtn.addEventListener("click", () => {
-    ttsOn = !ttsOn;
-    if (!ttsOn) stopSpeaking();
-    ttsToggle.checked = ttsOn;
-    localStorage.setItem("xablau_tts", ttsOn ? "1" : "0");
-    updateVoiceBtn();
-  });
-
   // ---------- Settings sheet ----------
   function openSettings(){ settingsOverlay.classList.add("open"); }
   function closeSettings(){ settingsOverlay.classList.remove("open"); }
@@ -1483,22 +1270,15 @@
 
   saveSettingsBtn.addEventListener("click", () => {
     apiKey     = apiKeyInput.value.trim();
-    voice      = voiceSelect.value;
-    ttsOn      = ttsToggle.checked;
     micEnabled = micEnabledToggle.checked;
     localStorage.setItem("xablau_api_key", apiKey);
-    localStorage.setItem("xablau_voice", voice);
-    localStorage.setItem("xablau_tts", ttsOn ? "1" : "0");
     localStorage.setItem("xablau_mic_enabled", micEnabled ? "1" : "0");
-    if (!ttsOn) stopSpeaking();
-    updateVoiceBtn();
     updateMicUI();
     closeSettings();
     syncActiveHistory();
   });
 
   clearChatBtn.addEventListener("click", () => {
-    stopSpeaking();
     history = [];
     const chat = getActiveChat();
     if (chat){
