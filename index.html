@@ -125,6 +125,22 @@
   .msg.media audio{width:220px;display:block;}
   .msg.media .cap{padding:6px 6px 2px;}
 
+  .file-chip{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 10px;
+    border-radius:10px;
+    background:rgba(53,224,255,.08);
+    border:1px solid rgba(53,224,255,.28);
+    font-size:13.5px;
+    word-break:break-all;
+  }
+  .file-chip .file-icon{font-size:16px;flex:0 0 auto;}
+  .file-chip .file-meta{display:flex;flex-direction:column;min-width:0;}
+  .file-chip .file-name{font-weight:600;color:var(--fg);}
+  .file-chip .file-size{font-size:11px;color:var(--fg-dim);}
+
   .bot-text{white-space:pre-wrap;word-wrap:break-word;}
 
   .code-box{
@@ -223,11 +239,11 @@
   .input-row{
     display:flex;
     align-items:flex-end;
-    gap:6px;
+    gap:5px;
     background:var(--panel);
     border:1px solid var(--line);
     border-radius:20px;
-    padding:6px 6px 6px 12px;
+    padding:6px 6px 6px 10px;
   }
   textarea#inputBox{
     flex:1 1 auto;
@@ -246,7 +262,7 @@
   textarea#inputBox::placeholder{color:var(--fg-dim);}
   .round-btn{
     flex:0 0 auto;
-    width:38px;height:38px;border-radius:50%;
+    width:36px;height:36px;border-radius:50%;
     border:none;
     display:flex;align-items:center;justify-content:center;
     background:var(--bg-soft);
@@ -408,19 +424,21 @@
   <div class="empty-state" id="emptyState">
     <b>xablau bot</b><br>
     Pergunte qualquer coisa, peça ajuda com código, Roblox, Discord bot, o que for.<br><br>
-    Arraste da borda esquerda para abrir conversas · 🎤 áudio · 📷 foto/vídeo · 🎨 imagem.
+    Arraste da borda esquerda para abrir conversas · 🎤 áudio · 📷 foto/vídeo · 📎 arquivo · 🎨 imagem.
   </div>
 </main>
 
 <footer>
   <div class="input-row">
     <button class="round-btn" id="photoBtn" aria-label="Mandar foto ou vídeo">📷</button>
+    <button class="round-btn" id="fileBtn" aria-label="Mandar arquivo">📎</button>
     <button class="round-btn" id="imageGenBtn" aria-label="Gerar imagem">🎨</button>
     <textarea id="inputBox" rows="1" placeholder="Fale com o xablau bot..."></textarea>
     <button class="round-btn mic" id="micBtn" aria-label="Gravar áudio">🎤</button>
     <button class="round-btn send" id="sendBtn" aria-label="Enviar" disabled>➤</button>
   </div>
   <input type="file" id="photoInput" accept="image/*,video/*" hidden>
+  <input type="file" id="fileInput" accept=".pdf,.txt,.md,.csv,.json,.xml,.html,.htm,.css,.js,.ts,.py,.lua,.luau,.java,.c,.cpp,.h,.cs,.php,.sql,.sh,.bat,.yml,.yaml,.ini,.log,.rtf,text/*,application/pdf,application/json,application/xml" hidden>
 </footer>
 
 <!-- Drawer de conversas -->
@@ -494,6 +512,8 @@
 
   const photoBtn    = document.getElementById("photoBtn");
   const photoInput  = document.getElementById("photoInput");
+  const fileBtn     = document.getElementById("fileBtn");
+  const fileInput   = document.getElementById("fileInput");
   const imageGenBtn = document.getElementById("imageGenBtn");
 
   const drawerBtn      = document.getElementById("drawerBtn");
@@ -804,6 +824,12 @@
     }
   }
 
+  function formatBytes(bytes){
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
   // Divide resposta da IA apenas em texto normal e blocos ```codigo```
   function splitBotSegments(text){
     const segments = [];
@@ -933,6 +959,51 @@
       cap.textContent = caption;
       div.appendChild(cap);
     }
+    wrap.appendChild(div);
+    chatArea.appendChild(wrap);
+    chatArea.scrollTop = chatArea.scrollHeight;
+    return wrap;
+  }
+
+  function addFileBubble(fileName, fileSize, caption){
+    emptyState.style.display = "none";
+    const wrap = document.createElement("div");
+    wrap.className = "msg-wrap user";
+
+    const div = document.createElement("div");
+    div.className = "msg user";
+
+    const chip = document.createElement("div");
+    chip.className = "file-chip";
+
+    const icon = document.createElement("span");
+    icon.className = "file-icon";
+    icon.textContent = "📄";
+
+    const meta = document.createElement("div");
+    meta.className = "file-meta";
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "file-name";
+    nameEl.textContent = fileName;
+
+    const sizeEl = document.createElement("span");
+    sizeEl.className = "file-size";
+    sizeEl.textContent = formatBytes(fileSize);
+
+    meta.appendChild(nameEl);
+    meta.appendChild(sizeEl);
+    chip.appendChild(icon);
+    chip.appendChild(meta);
+    div.appendChild(chip);
+
+    if (caption){
+      const cap = document.createElement("div");
+      cap.style.marginTop = "6px";
+      cap.textContent = caption;
+      div.appendChild(cap);
+    }
+
     wrap.appendChild(div);
     chatArea.appendChild(wrap);
     chatArea.scrollTop = chatArea.scrollHeight;
@@ -1139,6 +1210,98 @@
       }
     };
     reader.readAsDataURL(file);
+  });
+
+  // ---------- Send file (PDF, texto, código, CSV, JSON, etc.) ----------
+  const TEXT_EXT_REGEX = /\.(txt|md|csv|json|xml|html?|css|js|mjs|cjs|ts|tsx|jsx|py|lua|luau|java|c|cpp|h|hpp|cs|php|rb|go|rs|sql|sh|bat|ps1|yml|yaml|toml|ini|cfg|env|log|rtf)$/i;
+
+  function isTextLikeFile(file){
+    if (file.type && (file.type.startsWith("text/") || file.type === "application/json" || file.type === "application/xml" || file.type === "application/javascript")){
+      return true;
+    }
+    return TEXT_EXT_REGEX.test(file.name || "");
+  }
+
+  fileBtn.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    if (file.size > MAX_MEDIA_BYTES){
+      addBubble("bot", "Esse arquivo tá grande demais (" + (file.size/1024/1024).toFixed(1) + " MB). Manda um arquivo de até 18 MB.", true);
+      fileInput.value = "";
+      return;
+    }
+
+    const promptText = inputBox.value.trim();
+    inputBox.value = "";
+    autoGrow();
+    addFileBubble(file.name, file.size, promptText);
+    sendBtn.disabled = true;
+    setBusy(true);
+    setStatus("lendo arquivo...");
+    const thinkingRow = addThinkingBubble("analisando arquivo");
+
+    const reader = new FileReader();
+
+    if (isTextLikeFile(file)){
+      reader.onload = async () => {
+        try{
+          const content = String(reader.result || "");
+          const instruction = promptText || "Analise esse arquivo e me ajude com ele.";
+          const fullPrompt = instruction + "\n\nArquivo: " + file.name + "\n```\n" + content.slice(0, 180000) + "\n```";
+          const reply = await callGemini(fullPrompt);
+          thinkingRow.remove();
+          addBubble("bot", reply);
+          setStatus("pronto");
+        } catch(err){
+          thinkingRow.remove();
+          addBubble("bot", err.message || "Não consegui analisar o arquivo.", true);
+          setStatus("pronto");
+        } finally{
+          setBusy(false);
+          fileInput.value = "";
+        }
+      };
+      reader.onerror = () => {
+        thinkingRow.remove();
+        addBubble("bot", "Erro ao ler esse arquivo no aparelho.", true);
+        setStatus("pronto");
+        setBusy(false);
+        fileInput.value = "";
+      };
+      reader.readAsText(file);
+    } else {
+      reader.onload = async () => {
+        try{
+          const dataUrl = String(reader.result || "");
+          const base64 = dataUrl.split(",")[1] || "";
+          const mimeType = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
+          const defaultPrompt = "Analise o arquivo \"" + file.name + "\" e me explique ou ajude com o conteúdo dele.";
+          const reply = await callGemini(
+            promptText || defaultPrompt,
+            [{ inlineData: { mimeType: mimeType, data: base64 } }]
+          );
+          thinkingRow.remove();
+          addBubble("bot", reply);
+          setStatus("pronto");
+        } catch(err){
+          thinkingRow.remove();
+          addBubble("bot", err.message || "Não consegui analisar esse formato de arquivo.", true);
+          setStatus("pronto");
+        } finally{
+          setBusy(false);
+          fileInput.value = "";
+        }
+      };
+      reader.onerror = () => {
+        thinkingRow.remove();
+        addBubble("bot", "Erro ao ler esse arquivo no aparelho.", true);
+        setStatus("pronto");
+        setBusy(false);
+        fileInput.value = "";
+      };
+      reader.readAsDataURL(file);
+    }
   });
 
   // ---------- Generate image ----------
