@@ -732,7 +732,7 @@
     <div class="field">
       <label for="apiKeyInput">Chave da API Gemini</label>
       <input type="password" id="apiKeyInput" placeholder="AIza... ou AQ...">
-      <div class="hint">Pegue grátis em <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>. Fica salva só neste aparelho (localStorage).</div>
+      <div class="hint">Pegue grátis em <a href="[https://aistudio.google.com/apikey](https://aistudio.google.com/apikey)" target="_blank">[aistudio.google.com/apikey](https://aistudio.google.com/apikey)</a>. Fica salva só neste aparelho (localStorage).</div>
     </div>
 
     <div class="field">
@@ -773,7 +773,7 @@
   const BOT_NAME    = "xablau bot";
   const TEXT_MODEL  = "gemini-3.1-flash-lite";
   const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
-  const API_BASE    = "https://generativelanguage.googleapis.com/v1beta/models/";
+  const API_BASE    = "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)";
 
   const BASE_PERSONA =
     "Você é o xablau bot, um assistente pessoal estilo Jarvis: direto, prestativo, com leve bom humor, " +
@@ -781,7 +781,8 @@
     "Responda sempre em português do Brasil, de forma clara e concisa, sem enrolar, a menos que o pedido exija detalhe. " +
     "Regras obrigatórias: " +
     "1) Nunca fale palavrões ou linguagem chula, em nenhuma situação. " +
-    "2) Só use o caractere asterisco (*) na sua resposta se o usuário tiver usado asterisco (*) na mensagem atual; caso contrário, não use asteriscos para negrito, itálico, listas ou qualquer outra coisa.";
+    "2) No texto comum fora de blocos de código, só use o caractere asterisco (*) se o usuário tiver usado asterisco (*) na mensagem atual; caso contrário, não use asteriscos para negrito, itálico, listas ou qualquer outra coisa no texto comum. " +
+    "3) Exceção obrigatória para código de programação: sempre que enviar código de programação, é obrigatório colocá-lo dentro de blocos cercados por três crases e o nome da linguagem (exemplo: ```lua ... ```), e dentro desses blocos o uso de asterisco (*) é totalmente permitido quando fizer parte do código (multiplicação, ponteiros, regex, comentários, etc.).";
 
   const chatArea    = document.getElementById("chatArea");
   const emptyState  = document.getElementById("emptyState");
@@ -1287,22 +1288,24 @@
     return (bytes / (1024 * 1024)).toFixed(1) + " MB";
   }
 
-  // Divide resposta da IA apenas em texto normal e blocos ```codigo```
+  // Divide resposta da IA em texto normal e blocos ```codigo``` (tolerante a espaços/CRLF/bloco aberto)
   function splitBotSegments(text){
     const segments = [];
-    const regex = /```([a-zA-Z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)```/g;
+    const regex = /```[ \t]*([a-zA-Z0-9_+#.-]+)?[ \t]*\r?\n?([\s\S]*?)(?:```|$)/g;
     let lastIndex = 0;
     let match;
 
     while ((match = regex.exec(text)) !== null){
+      if (match[0].length === 0) break;
       if (match.index > lastIndex){
         const plain = text.slice(lastIndex, match.index);
         if (plain.trim()) segments.push({ type: "text", value: plain });
       }
+      const codeBody = (match[2] || "").replace(/\r?\n$/, "");
       segments.push({
         type: "code",
         lang: (match[1] || "código").trim(),
-        value: (match[2] || "").replace(/\r?\n$/, "")
+        value: codeBody
       });
       lastIndex = regex.lastIndex;
     }
@@ -1316,6 +1319,15 @@
       segments.push({ type: "text", value: text });
     }
     return segments;
+  }
+
+  // Remove asteriscos apenas FORA de blocos de código ```...```
+  function stripAsterisksOutsideCode(text){
+    const regex = /(```[\s\S]*?(?:```|$))/g;
+    return text.split(regex).map(part => {
+      if (part.startsWith("```")) return part;
+      return part.replace(/\*/g, "");
+    }).join("");
   }
 
   function attachLongPressForUserMsg(el, historyIndex){
@@ -1512,7 +1524,6 @@
   }
   inputBox.addEventListener("input", () => {
     autoGrow();
-    // Se "Pensar mais" não foi armado para este rascunho ou foi desativado após envio, garante OFF
     if (!thinkArmedForCurrentDraft && thinkMore){
       setThinkMore(false);
     }
@@ -1538,7 +1549,7 @@
     }
     const userHasAsterisk = (userText || "").includes("*");
     if (!userHasAsterisk){
-      sys += "\n\nATENÇÃO: O usuário NÃO usou asterisco (*) nesta mensagem. NÃO use nenhum caractere * na sua resposta.";
+      sys += "\n\nATENÇÃO: O usuário NÃO usou asterisco (*) nesta mensagem. NÃO use nenhum caractere * no texto comum fora de blocos de código. Dentro de blocos de código de programação (```linguagem ... ```), o uso de * é PERMITIDO quando necessário para o código.";
     }
     if (useThink){
       sys += "\n\nModo Pensar Mais ativado: analise com calma, pense passo a passo antes de responder e entregue uma resposta bem fundamentada e completa.";
@@ -1606,7 +1617,6 @@
     try{
       data = await apiFetch(TEXT_MODEL, body, useThink ? 90000 : 60000);
     } catch(e){
-      // Fallback caso o modelo recuse thinkingConfig
       if (useThink && body.generationConfig){
         delete body.generationConfig;
         try{
@@ -1630,9 +1640,9 @@
       history.pop();
       throw new Error("A API não retornou texto. Pode ter sido bloqueado por segurança, tente reformular.");
     }
-    // Garante na marra que não saia * se o usuário não mandou *
+    // Remove * apenas fora de blocos de código se o usuário não usou *
     if (!(userText || "").includes("*")){
-      reply = reply.replace(/\*/g, "");
+      reply = stripAsterisksOutsideCode(reply);
     }
     history.push({ role: "model", parts: [{ text: reply }] });
     saveHistory();
