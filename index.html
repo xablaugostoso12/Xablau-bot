@@ -1028,8 +1028,8 @@
     return sample.includes("<!doctype html") ||
            sample.includes("<html") ||
            sample.includes("<body") ||
-           (sample.includes("<script") && sample.includes("</script>")) ||
-           (sample.includes("<style") && sample.includes("</style>")) ||
+           (sample.includes("<script") && sample.includes("<\/scr" + "ipt>")) ||
+           (sample.includes("<style") && sample.includes("<\/sty" + "le>")) ||
            sample.includes("<canvas");
   }
 
