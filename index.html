@@ -290,6 +290,111 @@
     white-space:pre;
   }
 
+  /* ---------- Inline HTML Preview Box ---------- */
+  .preview-box{
+    background:var(--code-bg);
+    border:1px solid var(--accent-border);
+    border-radius:12px;
+    overflow:hidden;
+    width:100%;
+    min-width:min(74vw, 340px);
+  }
+  .preview-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    padding:6px 10px;
+    background:#151c26;
+    border-bottom:1px solid var(--code-line);
+    font-size:12px;
+    color:var(--fg);
+  }
+  .preview-title{
+    font-weight:600;
+    color:var(--accent);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .preview-controls{
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .preview-btn{
+    background:#232b36;
+    border:1px solid #39414f;
+    color:#e7eef7;
+    border-radius:7px;
+    padding:3px 8px;
+    font-size:11px;
+    cursor:pointer;
+  }
+  .preview-btn:active{background:#2f3a4a;}
+  .preview-btn.expand{
+    border-color:var(--accent-border);
+    color:var(--accent);
+  }
+  .preview-frame-inline{
+    width:100%;
+    height:280px;
+    border:none;
+    display:block;
+    background:#fff;
+  }
+  .preview-paused{
+    display:none;
+    height:280px;
+    align-items:center;
+    justify-content:center;
+    color:var(--fg-dim);
+    font-size:13px;
+    background:var(--panel);
+  }
+  .preview-box.expanded .preview-frame-inline{display:none;}
+  .preview-box.expanded .preview-paused{display:flex;}
+
+  /* ---------- Fullscreen Preview Overlay ---------- */
+  #previewOverlay{
+    position:fixed;
+    inset:0;
+    background:var(--bg);
+    display:none;
+    flex-direction:column;
+    z-index:40;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  #previewOverlay.open{display:flex;}
+  .preview-overlay-head{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:12px max(14px, env(safe-area-inset-left,0px));
+    background:var(--bg-soft);
+    border-bottom:1px solid var(--line);
+  }
+  .preview-overlay-head h2{
+    margin:0;
+    font-size:15px;
+    color:var(--accent);
+    font-family:"Space Grotesk",sans-serif;
+  }
+  .preview-overlay-actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  #previewFullFrame{
+    flex:1 1 auto;
+    width:100%;
+    border:none;
+    background:#fff;
+  }
+
   .msg-actions{
     display:flex;
     align-items:center;
@@ -724,6 +829,18 @@
   </div>
 </div>
 
+<!-- Pré-visualização em tela cheia -->
+<div id="previewOverlay" aria-label="Pré-visualização expandida">
+  <div class="preview-overlay-head">
+    <h2>Pré-visualização</h2>
+    <div class="preview-overlay-actions">
+      <button type="button" class="preview-btn" id="previewReloadFullBtn">↻ Recarregar</button>
+      <button type="button" class="preview-btn" id="previewCloseFullBtn">✕ Fechar</button>
+    </div>
+  </div>
+  <iframe id="previewFullFrame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+</div>
+
 <!-- Configurações -->
 <div id="settingsOverlay">
   <div id="settingsSheet">
@@ -782,7 +899,8 @@
     "Regras obrigatórias: " +
     "1) Nunca fale palavrões ou linguagem chula, em nenhuma situação. " +
     "2) No texto comum fora de blocos de código, só use o caractere asterisco (*) se o usuário tiver usado asterisco (*) na mensagem atual; caso contrário, não use asteriscos para negrito, itálico, listas ou qualquer outra coisa no texto comum. " +
-    "3) Exceção obrigatória para código de programação: sempre que enviar código de programação, é obrigatório colocá-lo dentro de blocos cercados por três crases e o nome da linguagem (exemplo: ```lua ... ```), e dentro desses blocos o uso de asterisco (*) é totalmente permitido quando fizer parte do código (multiplicação, ponteiros, regex, comentários, etc.).";
+    "3) Exceção obrigatória para código de programação: sempre que enviar código de programação, é obrigatório colocá-lo dentro de blocos cercados por três crases e o nome da linguagem (exemplo: ```lua ... ```), e dentro desses blocos o uso de asterisco (*) é totalmente permitido quando fizer parte do código (multiplicação, ponteiros, regex, comentários, etc.). " +
+    "4) Sempre que o usuário pedir um site, app, calculadora, painel ou jogo em HTML, entregue tudo em um único arquivo HTML completo (com CSS dentro de <style> e JavaScript dentro de <script>) dentro de um bloco ```html ... ```, para que a pré-visualização funcione imediatamente.";
 
   const chatArea    = document.getElementById("chatArea");
   const emptyState  = document.getElementById("emptyState");
@@ -830,6 +948,11 @@
   const saveEditMsgBtn   = document.getElementById("saveEditMsgBtn");
   const cancelEditMsgBtn = document.getElementById("cancelEditMsgBtn");
 
+  const previewOverlay       = document.getElementById("previewOverlay");
+  const previewFullFrame     = document.getElementById("previewFullFrame");
+  const previewReloadFullBtn = document.getElementById("previewReloadFullBtn");
+  const previewCloseFullBtn  = document.getElementById("previewCloseFullBtn");
+
   const settingsBtn      = document.getElementById("settingsBtn");
   const settingsOverlay  = document.getElementById("settingsOverlay");
   const apiKeyInput      = document.getElementById("apiKeyInput");
@@ -850,7 +973,65 @@
   let msgMenuTargetIndex = null;
   let editingTargetIndex = null;
 
+  // Estado do preview expandido
+  let activePreviewCode = "";
+  let activePreviewBox  = null;
+  let activeInlineFrame = null;
+
   headerTitle.textContent = BOT_NAME;
+
+  // ---------- Fullscreen HTML Preview ----------
+  function openFullPreview(htmlCode, previewBox, inlineFrame){
+    if (activePreviewBox && activePreviewBox !== previewBox){
+      restoreInlinePreview();
+    }
+    activePreviewCode = htmlCode;
+    activePreviewBox  = previewBox;
+    activeInlineFrame = inlineFrame;
+
+    // Pausa o inline para não rodar dois sites/jogos ao mesmo tempo na memória
+    if (previewBox) previewBox.classList.add("expanded");
+    if (inlineFrame) inlineFrame.srcdoc = "";
+
+    previewFullFrame.srcdoc = htmlCode;
+    previewOverlay.classList.add("open");
+  }
+
+  function restoreInlinePreview(){
+    if (activePreviewBox && activeInlineFrame){
+      activePreviewBox.classList.remove("expanded");
+      activeInlineFrame.srcdoc = activePreviewCode;
+    }
+    activePreviewCode = "";
+    activePreviewBox  = null;
+    activeInlineFrame = null;
+  }
+
+  function closeFullPreview(){
+    previewOverlay.classList.remove("open");
+    previewFullFrame.srcdoc = "";
+    restoreInlinePreview();
+  }
+
+  previewReloadFullBtn.addEventListener("click", () => {
+    if (activePreviewCode){
+      previewFullFrame.srcdoc = "";
+      setTimeout(() => { previewFullFrame.srcdoc = activePreviewCode; }, 20);
+    }
+  });
+  previewCloseFullBtn.addEventListener("click", closeFullPreview);
+
+  function isHtmlPreviewable(lang, code){
+    const l = (lang || "").toLowerCase().trim();
+    if (l === "html" || l === "htm") return true;
+    const sample = (code || "").toLowerCase();
+    return sample.includes("<!doctype html") ||
+           sample.includes("<html") ||
+           sample.includes("<body") ||
+           (sample.includes("<script") && sample.includes("</script>")) ||
+           (sample.includes("<style") && sample.includes("</style>")) ||
+           sample.includes("<canvas");
+  }
 
   // ---------- Themes ----------
   function applyTheme(t){
@@ -1149,7 +1330,6 @@
     if (idx === null || !newText) return;
     closeEditMsgModal();
 
-    // Exclui a mensagem antiga do usuário e a resposta da IA (e o que veio depois)
     history = history.slice(0, idx);
     const chat = getActiveChat();
     if (chat){
@@ -1159,7 +1339,6 @@
     saveConversations();
     renderActiveMessages();
 
-    // Reenvia com o texto corrigido
     const useThink = thinkMore;
     if (thinkMore) setThinkMore(false);
     const userIdx = history.length;
@@ -1229,7 +1408,13 @@
   let edgeSwipeActive = false;
 
   document.addEventListener("touchstart", e => {
-    if (settingsOverlay.classList.contains("open") || chatMenuOverlay.classList.contains("open") || msgMenuOverlay.classList.contains("open") || editMsgOverlay.classList.contains("open")) return;
+    if (
+      settingsOverlay.classList.contains("open") ||
+      chatMenuOverlay.classList.contains("open") ||
+      msgMenuOverlay.classList.contains("open") ||
+      editMsgOverlay.classList.contains("open") ||
+      previewOverlay.classList.contains("open")
+    ) return;
     const t = e.touches[0];
     touchStartX = t.clientX;
     touchStartY = t.clientY;
@@ -1351,6 +1536,59 @@
     });
   }
 
+  function createPreviewContainer(htmlCode){
+    const pBox = document.createElement("div");
+    pBox.className = "preview-box";
+
+    const pHead = document.createElement("div");
+    pHead.className = "preview-head";
+
+    const pTitle = document.createElement("span");
+    pTitle.className = "preview-title";
+    pTitle.textContent = "Pré-visualização";
+    pHead.appendChild(pTitle);
+
+    const pControls = document.createElement("div");
+    pControls.className = "preview-controls";
+
+    const reloadBtn = document.createElement("button");
+    reloadBtn.className = "preview-btn";
+    reloadBtn.type = "button";
+    reloadBtn.textContent = "↻ Recarregar";
+    pControls.appendChild(reloadBtn);
+
+    const expandBtn = document.createElement("button");
+    expandBtn.className = "preview-btn expand";
+    expandBtn.type = "button";
+    expandBtn.textContent = "⤢ Expandir";
+    pControls.appendChild(expandBtn);
+
+    pHead.appendChild(pControls);
+
+    const iframe = document.createElement("iframe");
+    iframe.className = "preview-frame-inline";
+    iframe.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups");
+    iframe.srcdoc = htmlCode;
+
+    const pausedMsg = document.createElement("div");
+    pausedMsg.className = "preview-paused";
+    pausedMsg.textContent = "Pré-visualização aberta em tela cheia";
+
+    reloadBtn.addEventListener("click", () => {
+      iframe.srcdoc = "";
+      setTimeout(() => { iframe.srcdoc = htmlCode; }, 20);
+    });
+
+    expandBtn.addEventListener("click", () => {
+      openFullPreview(htmlCode, pBox, iframe);
+    });
+
+    pBox.appendChild(pHead);
+    pBox.appendChild(iframe);
+    pBox.appendChild(pausedMsg);
+    return pBox;
+  }
+
   function addBubble(role, text, isError, historyIndex){
     emptyState.style.display = "none";
     const wrap = document.createElement("div");
@@ -1389,6 +1627,10 @@
           box.appendChild(head);
           box.appendChild(pre);
           div.appendChild(box);
+
+          if (isHtmlPreviewable(seg.lang, seg.value)){
+            div.appendChild(createPreviewContainer(seg.value));
+          }
         } else {
           const t = document.createElement("div");
           t.className = "bot-text";
@@ -1640,7 +1882,6 @@
       history.pop();
       throw new Error("A API não retornou texto. Pode ter sido bloqueado por segurança, tente reformular.");
     }
-    // Remove * apenas fora de blocos de código se o usuário não usou *
     if (!(userText || "").includes("*")){
       reply = stripAsterisksOutsideCode(reply);
     }
