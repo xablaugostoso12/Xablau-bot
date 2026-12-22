@@ -853,6 +853,27 @@
     </div>
 
     <div class="field">
+      <label for="modelSelect">Modelo de IA</label>
+      <select id="modelSelect">
+        <optgroup label="Padrão e Rápidos">
+          <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Padrão · Muito rápido)</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Leve e econômico)</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash (Estável e rápido)</option>
+          <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (Ultra leve)</option>
+        </optgroup>
+        <optgroup label="Equilibrados e Código">
+          <option value="gemini-2.5-flash">gemini-2.5-flash (Bom para código e raciocínio)</option>
+          <option value="gemini-3-flash-preview">gemini-3-flash-preview (Avançado · Preview)</option>
+        </optgroup>
+        <optgroup label="Programação Complexa e Raciocínio">
+          <option value="gemini-2.5-pro">gemini-2.5-pro (Mais forte para código · Tempo maior)</option>
+          <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Máximo raciocínio · Preview)</option>
+        </optgroup>
+      </select>
+      <div class="hint">A disponibilidade no plano grátis depende da sua chave e das cotas atuais no Google AI Studio. Modelos de raciocínio e código têm tempo de resposta maior automaticamente.</div>
+    </div>
+
+    <div class="field">
       <label>Tema de cores</label>
       <div class="theme-grid" id="themeGrid">
         <button type="button" class="theme-swatch" data-theme-opt="blue"><span class="dot" style="background:#35e0ff;"></span>Azul</button>
@@ -887,10 +908,26 @@
 (function(){
   "use strict";
 
-  const BOT_NAME    = "xablau bot";
-  const TEXT_MODEL  = "gemini-3.1-flash-lite";
-  const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
-  const API_BASE    = "https://generativelanguage.googleapis.com/v1beta/models/";
+  const BOT_NAME      = "xablau bot";
+  const DEFAULT_MODEL = "gemini-3.1-flash-lite";
+  const IMAGE_MODEL   = "gemini-3.1-flash-image-preview";
+  const API_BASE      = "https://generativelanguage.googleapis.com/v1beta/models/";
+
+  // Configuração de tempo de resposta e orçamento de raciocínio por modelo
+  const MODEL_CONFIG = {
+    "gemini-3.1-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkBudget: 4096 },
+    "gemini-2.5-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkBudget: 4096 },
+    "gemini-2.0-flash":       { timeout: 60000,  thinkTimeout: 90000,  thinkBudget: 4096 },
+    "gemini-2.0-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkBudget: 4096 },
+    "gemini-2.5-flash":       { timeout: 120000, thinkTimeout: 150000, thinkBudget: 8192 },
+    "gemini-3-flash-preview": { timeout: 120000, thinkTimeout: 150000, thinkBudget: 8192 },
+    "gemini-2.5-pro":         { timeout: 150000, thinkTimeout: 180000, thinkBudget: 8192 },
+    "gemini-3.1-pro-preview": { timeout: 150000, thinkTimeout: 180000, thinkBudget: 8192 }
+  };
+
+  function getModelConfig(model){
+    return MODEL_CONFIG[model] || { timeout: 60000, thinkTimeout: 90000, thinkBudget: 4096 };
+  }
 
   const BASE_PERSONA =
     "Você é o xablau bot, um assistente pessoal estilo Jarvis: direto, prestativo, com leve bom humor, " +
@@ -956,16 +993,22 @@
   const settingsBtn      = document.getElementById("settingsBtn");
   const settingsOverlay  = document.getElementById("settingsOverlay");
   const apiKeyInput      = document.getElementById("apiKeyInput");
+  const modelSelect      = document.getElementById("modelSelect");
   const userPrefsInput   = document.getElementById("userPrefsInput");
   const themeGrid        = document.getElementById("themeGrid");
   const micEnabledToggle = document.getElementById("micEnabledToggle");
   const saveSettingsBtn  = document.getElementById("saveSettingsBtn");
   const clearChatBtn     = document.getElementById("clearChatBtn");
 
-  let apiKey     = localStorage.getItem("xablau_api_key") || "";
-  let micEnabled = localStorage.getItem("xablau_mic_enabled") !== "0";
-  let theme      = localStorage.getItem("xablau_theme") || "blue";
-  let userPrefs  = localStorage.getItem("xablau_user_prefs") || "";
+  let apiKey        = localStorage.getItem("xablau_api_key") || "";
+  let selectedModel = localStorage.getItem("xablau_model") || DEFAULT_MODEL;
+  let micEnabled    = localStorage.getItem("xablau_mic_enabled") !== "0";
+  let theme         = localStorage.getItem("xablau_theme") || "blue";
+  let userPrefs     = localStorage.getItem("xablau_user_prefs") || "";
+
+  if (!MODEL_CONFIG[selectedModel]){
+    selectedModel = DEFAULT_MODEL;
+  }
 
   let thinkMore = false;
   let thinkArmedForCurrentDraft = false;
@@ -1143,7 +1186,7 @@
     const chat = getActiveChat();
     history = chat ? chat.history : [];
     headerTitle.textContent = BOT_NAME;
-    setStatus(chat && chat.title && chat.title !== "Nova conversa" ? chat.title : "pronto");
+    setStatus(chat && chat.title && chat.title !== "Nova conversa" ? chat.title : "pronto · " + selectedModel);
   }
 
   function saveConversations(){
@@ -1345,18 +1388,18 @@
     addBubble("user", newText, false, userIdx);
     sendBtn.disabled = true;
     setBusy(true);
-    setStatus(useThink ? "pensando mais..." : "refazendo resposta...");
+    setStatus(useThink ? "pensando mais (" + selectedModel + ")..." : "refazendo (" + selectedModel + ")...");
     const thinkingRow = addThinkingBubble(useThink ? "pensando mais" : "refazendo");
 
     try{
       const reply = await callGemini(newText, null, useThink);
       thinkingRow.remove();
       addBubble("bot", reply);
-      setStatus("pronto");
+      setStatus("pronto · " + selectedModel);
     } catch(err){
       thinkingRow.remove();
       addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
-      setStatus("pronto");
+      setStatus("pronto · " + selectedModel);
     } finally{
       setBusy(false);
       autoGrow();
@@ -1431,6 +1474,7 @@
   }, { passive: true });
 
   apiKeyInput.value = apiKey;
+  modelSelect.value = selectedModel;
   userPrefsInput.value = userPrefs;
   micEnabledToggle.checked = micEnabled;
 
@@ -1780,7 +1824,7 @@
   function withTimeout(promise, ms){
     return Promise.race([
       promise,
-      new Promise((_, rej) => setTimeout(() => rej(new Error("tempo esgotado, tente de novo")), ms))
+      new Promise((_, rej) => setTimeout(() => rej(new Error("tempo esgotado (" + Math.round(ms/1000) + "s), tente de novo ou troque o modelo em ⚙")), ms))
     ]);
   }
 
@@ -1830,8 +1874,8 @@
     if (!res.ok){
       const errText = await res.text().catch(() => "");
       const friendly = (res.status === 503 || res.status === 429)
-        ? "Erro " + res.status + " (" + model + "): servidor sobrecarregado ou limite de cota atingido. Espera uns segundos e tenta de novo."
-        : "Erro da API (" + res.status + "): " + (errText.slice(0, 200) || "sem detalhes");
+        ? "Erro " + res.status + " (" + model + "): servidor sobrecarregado ou limite de cota atingido. Espera uns segundos ou troca o modelo em ⚙."
+        : "Erro da API (" + res.status + " · " + model + "): " + (errText.slice(0, 200) || "sem detalhes");
       throw new Error(friendly);
     }
     return res.json();
@@ -1842,6 +1886,10 @@
       openSettings();
       throw new Error("Cole sua chave da API Gemini nas configurações primeiro.");
     }
+    const model = selectedModel || DEFAULT_MODEL;
+    const cfg = getModelConfig(model);
+    const timeoutMs = useThink ? cfg.thinkTimeout : cfg.timeout;
+
     const parts = [];
     if (userText) parts.push({ text: userText });
     if (mediaParts && mediaParts.length) parts.push(...mediaParts);
@@ -1852,17 +1900,17 @@
       contents: history
     };
     if (useThink){
-      body.generationConfig = { thinkingConfig: { thinkingBudget: 4096 } };
+      body.generationConfig = { thinkingConfig: { thinkingBudget: cfg.thinkBudget } };
     }
 
     let data;
     try{
-      data = await apiFetch(TEXT_MODEL, body, useThink ? 90000 : 60000);
+      data = await apiFetch(model, body, timeoutMs);
     } catch(e){
       if (useThink && body.generationConfig){
         delete body.generationConfig;
         try{
-          data = await apiFetch(TEXT_MODEL, body, 60000);
+          data = await apiFetch(model, body, cfg.timeout);
         } catch(e2){
           history.pop();
           throw e2;
@@ -1915,18 +1963,18 @@
     addBubble("user", text, false, userIdx);
     sendBtn.disabled = true;
     setBusy(true);
-    setStatus(useThink ? "pensando mais..." : "pensando...");
+    setStatus(useThink ? "pensando mais (" + selectedModel + ")..." : "pensando (" + selectedModel + ")...");
     const thinkingRow = addThinkingBubble(useThink ? "pensando mais" : "pensando");
 
     try{
       const reply = await callGemini(text, null, useThink);
       thinkingRow.remove();
       addBubble("bot", reply);
-      setStatus("pronto");
+      setStatus("pronto · " + selectedModel);
     } catch(err){
       thinkingRow.remove();
       addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
-      setStatus("pronto");
+      setStatus("pronto · " + selectedModel);
     } finally{
       setBusy(false);
       autoGrow();
@@ -1965,7 +2013,7 @@
       addMediaBubble("user", isVideo ? "video" : "image", dataUrl, promptText);
       sendBtn.disabled = true;
       setBusy(true);
-      setStatus(useThink ? "pensando mais na mídia..." : (isVideo ? "analisando vídeo..." : "analisando imagem..."));
+      setStatus(useThink ? "pensando mais na mídia (" + selectedModel + ")..." : (isVideo ? "analisando vídeo..." : "analisando imagem..."));
       const thinkingRow = addThinkingBubble(useThink ? "pensando mais" : (isVideo ? "assistindo" : "olhando"));
       try{
         const defaultPrompt = isVideo
@@ -1978,11 +2026,11 @@
         );
         thinkingRow.remove();
         addBubble("bot", reply);
-        setStatus("pronto");
+        setStatus("pronto · " + selectedModel);
       } catch(err){
         thinkingRow.remove();
         addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
-        setStatus("pronto");
+        setStatus("pronto · " + selectedModel);
       } finally{
         setBusy(false);
         photoInput.value = "";
@@ -2018,7 +2066,7 @@
     addFileBubble(file.name, file.size, promptText);
     sendBtn.disabled = true;
     setBusy(true);
-    setStatus(useThink ? "pensando mais no arquivo..." : "lendo arquivo...");
+    setStatus(useThink ? "pensando mais no arquivo (" + selectedModel + ")..." : "lendo arquivo...");
     const thinkingRow = addThinkingBubble(useThink ? "pensando mais" : "analisando arquivo");
 
     const reader = new FileReader();
@@ -2032,11 +2080,11 @@
           const reply = await callGemini(fullPrompt, null, useThink);
           thinkingRow.remove();
           addBubble("bot", reply);
-          setStatus("pronto");
+          setStatus("pronto · " + selectedModel);
         } catch(err){
           thinkingRow.remove();
           addBubble("bot", err.message || "Não consegui analisar o arquivo.", true);
-          setStatus("pronto");
+          setStatus("pronto · " + selectedModel);
         } finally{
           setBusy(false);
           fileInput.value = "";
@@ -2045,7 +2093,7 @@
       reader.onerror = () => {
         thinkingRow.remove();
         addBubble("bot", "Erro ao ler esse arquivo no aparelho.", true);
-        setStatus("pronto");
+        setStatus("pronto · " + selectedModel);
         setBusy(false);
         fileInput.value = "";
       };
@@ -2064,11 +2112,11 @@
           );
           thinkingRow.remove();
           addBubble("bot", reply);
-          setStatus("pronto");
+          setStatus("pronto · " + selectedModel);
         } catch(err){
           thinkingRow.remove();
           addBubble("bot", err.message || "Não consegui analisar esse formato de arquivo.", true);
-          setStatus("pronto");
+          setStatus("pronto · " + selectedModel);
         } finally{
           setBusy(false);
           fileInput.value = "";
@@ -2077,7 +2125,7 @@
       reader.onerror = () => {
         thinkingRow.remove();
         addBubble("bot", "Erro ao ler esse arquivo no aparelho.", true);
-        setStatus("pronto");
+        setStatus("pronto · " + selectedModel);
         setBusy(false);
         fileInput.value = "";
       };
@@ -2105,11 +2153,11 @@
       const img = await generateImage(prompt);
       thinkingRow.remove();
       addMediaBubble("bot", "image", "data:" + img.mimeType + ";base64," + img.data, "");
-      setStatus("pronto");
+      setStatus("pronto · " + selectedModel);
     } catch(err){
       thinkingRow.remove();
       addBubble("bot", err.message || "Não consegui gerar a imagem.", true);
-      setStatus("pronto");
+      setStatus("pronto · " + selectedModel);
     } finally{
       setBusy(false);
     }
@@ -2159,7 +2207,7 @@
       stream.getTracks().forEach(t => t.stop());
       recording = false;
       micBtn.classList.remove("listening");
-      if (!recordedChunks.length){ setStatus("pronto"); return; }
+      if (!recordedChunks.length){ setStatus("pronto · " + selectedModel); return; }
 
       const useThink = thinkMore;
       setThinkMore(false);
@@ -2175,7 +2223,7 @@
         addMediaBubble("user", "audio", dataUrl, promptText);
         sendBtn.disabled = true;
         setBusy(true);
-        setStatus(useThink ? "pensando mais no áudio..." : "ouvindo o áudio...");
+        setStatus(useThink ? "pensando mais no áudio (" + selectedModel + ")..." : "ouvindo o áudio...");
         const thinkingRow = addThinkingBubble(useThink ? "pensando mais" : "ouvindo");
         try{
           const reply = await callGemini(
@@ -2185,11 +2233,11 @@
           );
           thinkingRow.remove();
           addBubble("bot", reply);
-          setStatus("pronto");
+          setStatus("pronto · " + selectedModel);
         } catch(err){
           thinkingRow.remove();
           addBubble("bot", err.message || "Deu ruim, tenta de novo.", true);
-          setStatus("pronto");
+          setStatus("pronto · " + selectedModel);
         } finally{
           setBusy(false);
         }
@@ -2218,10 +2266,12 @@
   settingsOverlay.addEventListener("click", (e) => { if (e.target === settingsOverlay) closeSettings(); });
 
   saveSettingsBtn.addEventListener("click", () => {
-    apiKey     = apiKeyInput.value.trim();
-    userPrefs  = userPrefsInput.value.trim();
-    micEnabled = micEnabledToggle.checked;
+    apiKey        = apiKeyInput.value.trim();
+    selectedModel = modelSelect.value || DEFAULT_MODEL;
+    userPrefs     = userPrefsInput.value.trim();
+    micEnabled    = micEnabledToggle.checked;
     localStorage.setItem("xablau_api_key", apiKey);
+    localStorage.setItem("xablau_model", selectedModel);
     localStorage.setItem("xablau_user_prefs", userPrefs);
     localStorage.setItem("xablau_theme", theme);
     localStorage.setItem("xablau_mic_enabled", micEnabled ? "1" : "0");
