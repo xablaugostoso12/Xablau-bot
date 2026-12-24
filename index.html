@@ -853,24 +853,21 @@
     </div>
 
     <div class="field">
-      <label for="modelSelect">Modelo de IA</label>
+      <label for="modelSelect">Modelo de IA (Plano Grátis)</label>
       <select id="modelSelect">
         <optgroup label="Padrão e Rápidos">
           <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Padrão · Muito rápido)</option>
-          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Leve e econômico)</option>
-          <option value="gemini-2.0-flash">gemini-2.0-flash (Estável e rápido)</option>
-          <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (Ultra leve)</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Rápido e leve)</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Econômico · Cota alta)</option>
         </optgroup>
-        <optgroup label="Equilibrados e Código">
-          <option value="gemini-2.5-flash">gemini-2.5-flash (Bom para código e raciocínio)</option>
+        <optgroup label="Programação e Raciocínio">
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen (Mais forte grátis · Código e raciocínio)</option>
+          <option value="gemini-3.8-flash">gemini-3.8-flash (Excelente para código · Tempo maior)</option>
+          <option value="gemini-3.6-flash">gemini-3.6-flash (Equilibrado para código)</option>
           <option value="gemini-3-flash-preview">gemini-3-flash-preview (Avançado · Preview)</option>
         </optgroup>
-        <optgroup label="Programação Complexa e Raciocínio">
-          <option value="gemini-2.5-pro">gemini-2.5-pro (Mais forte para código · Tempo maior)</option>
-          <option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Máximo raciocínio · Preview)</option>
-        </optgroup>
       </select>
-      <div class="hint">A disponibilidade no plano grátis depende da sua chave e das cotas atuais no Google AI Studio. Modelos de raciocínio e código têm tempo de resposta maior automaticamente.</div>
+      <div class="hint">Todos os modelos da lista funcionam no plano grátis do Google AI Studio. Os modelos da categoria Programação e Raciocínio têm tempo de resposta maior automaticamente.</div>
     </div>
 
     <div class="field">
@@ -913,20 +910,19 @@
   const IMAGE_MODEL   = "gemini-3.1-flash-image-preview";
   const API_BASE      = "https://generativelanguage.googleapis.com/v1beta/models/";
 
-  // Configuração de tempo de resposta e orçamento de raciocínio por modelo
+  // Configuração de tempo de resposta e raciocínio por modelo gratuito
   const MODEL_CONFIG = {
-    "gemini-3.1-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkBudget: 4096 },
-    "gemini-2.5-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkBudget: 4096 },
-    "gemini-2.0-flash":       { timeout: 60000,  thinkTimeout: 90000,  thinkBudget: 4096 },
-    "gemini-2.0-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkBudget: 4096 },
-    "gemini-2.5-flash":       { timeout: 120000, thinkTimeout: 150000, thinkBudget: 8192 },
-    "gemini-3-flash-preview": { timeout: 120000, thinkTimeout: 150000, thinkBudget: 8192 },
-    "gemini-2.5-pro":         { timeout: 150000, thinkTimeout: 180000, thinkBudget: 8192 },
-    "gemini-3.1-pro-preview": { timeout: 150000, thinkTimeout: 180000, thinkBudget: 8192 }
+    "gemini-3.1-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkType: "level", thinkLevel: "high" },
+    "gemini-3.5-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkType: "level", thinkLevel: "high" },
+    "gemini-2.5-flash-lite":  { timeout: 60000,  thinkTimeout: 90000,  thinkType: "budget", thinkBudget: 4096 },
+    "gemini-4-hydrogen":      { timeout: 150000, thinkTimeout: 180000, thinkType: "level", thinkLevel: "high" },
+    "gemini-3.8-flash":       { timeout: 140000, thinkTimeout: 180000, thinkType: "level", thinkLevel: "high" },
+    "gemini-3.6-flash":       { timeout: 120000, thinkTimeout: 160000, thinkType: "level", thinkLevel: "high" },
+    "gemini-3-flash-preview": { timeout: 120000, thinkTimeout: 160000, thinkType: "level", thinkLevel: "high" }
   };
 
   function getModelConfig(model){
-    return MODEL_CONFIG[model] || { timeout: 60000, thinkTimeout: 90000, thinkBudget: 4096 };
+    return MODEL_CONFIG[model] || { timeout: 60000, thinkTimeout: 90000, thinkType: "level", thinkLevel: "high" };
   }
 
   const BASE_PERSONA =
@@ -1008,6 +1004,7 @@
 
   if (!MODEL_CONFIG[selectedModel]){
     selectedModel = DEFAULT_MODEL;
+    localStorage.setItem("xablau_model", selectedModel);
   }
 
   let thinkMore = false;
@@ -1900,7 +1897,11 @@
       contents: history
     };
     if (useThink){
-      body.generationConfig = { thinkingConfig: { thinkingBudget: cfg.thinkBudget } };
+      if (cfg.thinkType === "budget"){
+        body.generationConfig = { thinkingConfig: { thinkingBudget: cfg.thinkBudget } };
+      } else {
+        body.generationConfig = { thinkingConfig: { thinkingLevel: cfg.thinkLevel || "high" } };
+      }
     }
 
     let data;
